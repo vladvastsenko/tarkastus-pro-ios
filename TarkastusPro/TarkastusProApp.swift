@@ -56,6 +56,8 @@ struct TarkastusProApp: App {
     @StateObject private var network = ProNetwork()
     @StateObject private var ads = ProAds()
     @Environment(\.scenePhase) private var phase
+    @AppStorage("appLanguage") private var language = "en"
+    @State private var archiveQuery = ""
     var body: some Scene {
         WindowGroup {
             ProBiometricGate {
@@ -82,7 +84,7 @@ struct TarkastusProApp: App {
                         NavigationLink("Google Drive") { ProDriveView() }
                     }
                     Section("Saved drafts") {
-                        ForEach(store.archive.drafts) { draft in
+                        ForEach(store.archive.drafts.filter { ProReportSearch.matches(archiveQuery, draft: $0, title: ProL10n.title($0.kind, language: language)) }) { draft in
                             NavigationLink {
                                 ProDraftEditor(draft: draft)
                             } label: {
@@ -94,6 +96,7 @@ struct TarkastusProApp: App {
                         }
                     }
                 }
+                .searchable(text: $archiveQuery, prompt: Text(ProReportSearch.title(language)))
                 .safeAreaInset(edge: .bottom) {
                     if ProAds.allowed(premium, network) && ads.ready { ProTestBanner().frame(width: 320, height: 50) }
                 }

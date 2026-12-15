@@ -23,3 +23,31 @@ struct ProArchive: Codable {
         drafts.insert(draft, at: 0)
     }
 }
+
+enum ProReportSearch {
+    static func normalize(_ value: String) -> String {
+        value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+    static func matches(_ query: String, draft: ProDraft, title: String) -> Bool {
+        let terms = normalize(query).split(separator: " ")
+        guard !terms.isEmpty else { return true }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        var fields = [draft.customer, draft.site, draft.inspector, title, draft.projectFields["Title"] ?? ""]
+        for date in [draft.createdAt, draft.modifiedAt] {
+            for format in ["yyyy-MM-dd", "d.M.yyyy", "dd.MM.yyyy", "dd/MM/yyyy"] {
+                formatter.dateFormat = format
+                fields.append(formatter.string(from: date))
+            }
+        }
+        let haystack = normalize(fields.joined(separator: " "))
+        return terms.allSatisfy { haystack.contains($0) }
+    }
+    static func title(_ language: String) -> String {
+        let codes = ["en","fi","sv","nb","da","et","lv","lt","ru","de","fr","es","it","pl","nl","pt","cs","sk","hu","ro","bg","hr","sl","el","uk"]
+        let labels = ["Search","Haku","Sök","Søk","Søg","Otsi","Meklēt","Ieškoti","Поиск","Suchen","Rechercher","Buscar","Cerca","Szukaj","Zoeken","Pesquisar","Hledat","Hľadať","Keresés","Caută","Търсене","Pretraži","Iskanje","Αναζήτηση","Пошук"]
+        return labels[codes.firstIndex(of: language) ?? 0]
+    }
+}

@@ -278,6 +278,14 @@ struct ProDraftTests {
         precondition(!ProFinalExport.eligible(collection, sources: [foreignSource], root: evidenceDir))
         collection.sourceReportIDs.append(sourceRecord.id)
         precondition(!ProFinalExport.eligible(collection, sources: [sourceRecord], root: evidenceDir))
-        print("Pro reviewed export, signatures and collection version tests passed")
+        var searchable = ProDraft(kind: .firestop)
+        searchable.site = "Äänekoski"
+        searchable.customer = "Заказчик"
+        searchable.inspector = "Matti"
+        precondition(ProReportSearch.matches("  заказчик AANEKOSKI ", draft: searchable, title: "Firestop"))
+        precondition(ProReportSearch.matches("firestop matti", draft: searchable, title: "Firestop"))
+        precondition(ProReportSearch.matches("", draft: searchable, title: "Firestop"))
+        precondition(!ProReportSearch.matches("unrelated", draft: searchable, title: "Firestop"))
+        print("Pro reviewed export, signatures, collection and search tests passed")
     }
 }
