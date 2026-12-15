@@ -215,7 +215,27 @@ struct ProReadingEditor: View {
                 if hasEvidence { Text("Add a new reading to change the method or unit.").font(.footnote) }
             }
             Section("Measurement evidence") {
-                ProFieldList(keys: ProSchema.moistureReading.filter { !["method","unit","reviewed"].contains($0) }, kind: .moisture, values: $reading.values)
+                ProFieldList(keys: ProSchema.moistureReading.filter {
+                    !["method", "unit", "reviewed"].contains($0) &&
+                    !(ProMoistureMath.isCalculated(method) && $0 == "value") &&
+                    ProMoistureMath.visible($0, method: method, unit: unit)
+                }, kind: .moisture, values: $reading.values)
+                if ProMoistureMath.isCalculated(method) {
+                    LabeledContent(ProTechnicalLanguage.label("value", kind: .moisture, language: language)) {
+                        Text(ProMoistureMath.calculated(reading.values) ?? "—")
+                    }
+                    Text("Calculated from the documented inputs. This is not a validated measurement or approval.").font(.footnote)
+                }
+                if method == "rbkScreed", let correction = ProMoistureMath.screedCorrection(temperature: reading.values["sampleTemp"] ?? "") {
+                    Button("Use calculated temperature correction") {
+                        reading.values["rbkTempCorrection"] = NSDecimalNumber(decimal: correction).stringValue
+                    }
+                }
+                if ["rbkConcrete", "rbkScreed"].contains(method), let correction = ProMoistureMath.knownCapacity(instrument: reading.values["instrument"] ?? "") {
+                    Button("Use catalog sensor correction") {
+                        reading.values["rbkCapacityCorrection"] = NSDecimalNumber(decimal: correction).stringValue
+                    }
+                }
             }
             Section("Reading photos") {
                 ProEvidenceEditor(files: $reading.evidenceFiles, kinds: [.photo])
@@ -228,6 +248,6 @@ struct ProReadingEditor: View {
         .navigationTitle("Reading \(reading.number)")
     }
     private var hasEvidence: Bool {
-        reading.values.contains { key, value in !["method","unit"].contains(key) && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        !(reading.evidenceFiles ?? []).isEmpty || reading.values.contains { key, value in !["method","unit"].contains(key) && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }

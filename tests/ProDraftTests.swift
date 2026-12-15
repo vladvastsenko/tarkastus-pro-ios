@@ -128,6 +128,21 @@ struct ProDraftTests {
         precondition(afterConflict.archive.drafts.isEmpty)
         let preserved = try Data(contentsOf: conflictEvidence.appendingPathComponent(attachment.fileName))
         precondition(preserved == Data([4, 3, 2, 1]))
-        print("Pro local, plan, PDF exchange, backup and restore tests passed")
+        precondition(ProMoistureMath.gravimetric(wet: "105,5", dry: "100") == "5.5")
+        precondition(ProMoistureMath.gravimetric(wet: "1", dry: "0") == nil)
+        precondition(ProMoistureMath.gravimetric(wet: "9", dry: "10") == nil)
+        precondition(ProMoistureMath.decimal("1e3") == nil)
+        precondition(ProMoistureMath.screedCorrection(temperature: "22") == Decimal(string: "-0.4"))
+        precondition(ProMoistureMath.screedCorrection(temperature: "26") == nil)
+        var rbk = ["method": "rbkScreed", "unit": "rbkFinal", "sampleTemp": "22", "rbkCalibrated": "80", "rbkTempCorrection": "-0.4", "rbkCapacityCorrection": "0.5", "uncertainty": "2", "instrument": "Vaisala HMP40S (RBK)"]
+        precondition(ProMoistureMath.rbkFinal(rbk) == "82")
+        rbk["rbkTempCorrection"] = "0"
+        precondition(ProMoistureMath.rbkFinal(rbk) == nil)
+        let stale = ["method": "gravimetric", "unit": "dryMassPct", "wetMass": "1", "dryMass": "0", "value": "5", "pressure": "4", "reviewed": "yes"]
+        let projection = ProMoistureMath.projected(stale)
+        precondition(projection["value"] == nil && projection["pressure"] == nil && projection["reviewed"] == nil)
+        precondition(ProMoistureMath.visible("wetMass", method: "gravimetric", unit: "dryMassPct"))
+        precondition(!ProMoistureMath.visible("wetMass", method: "surface", unit: "index"))
+        print("Pro local, plan, exchange, restore and moisture arithmetic tests passed")
     }
 }
