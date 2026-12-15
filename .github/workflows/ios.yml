@@ -20,6 +20,7 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - run: python3 scripts/import_common_localization.py
       - run: python3 scripts/check_technical_languages.py
       - name: Test draft models and archive
         run: |

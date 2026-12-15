@@ -8,7 +8,7 @@ struct ProMaterialsEditor: View {
                 ProMaterialEditor(material: $material)
             } label: {
                 VStack(alignment: .leading) {
-                    Text(ProCatalog.categories.first(where: { $0.0 == material.category })?.1 ?? material.category)
+                    Text(ProL10n.category(material.category))
                     Text([material.manufacturer, material.product].filter { !$0.isEmpty }.joined(separator: " ")).font(.caption)
                 }
             }
@@ -28,7 +28,7 @@ struct ProMaterialEditor: View {
                 material.batch = ""
             })) {
                 ForEach(ProCatalog.categories.indices, id: \.self) { i in
-                    Text(ProCatalog.categories[i].1).tag(ProCatalog.categories[i].0)
+                    Text(ProL10n.category(ProCatalog.categories[i].0)).tag(ProCatalog.categories[i].0)
                 }
             }
             TextField("Surface / location", text: $material.surface)

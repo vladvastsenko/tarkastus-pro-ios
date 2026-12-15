@@ -61,7 +61,7 @@ struct ProPDFOptionsForm: View {
         }
         Section("Personal fields in PDF") {
             ForEach(ProProfile.fields, id: \.self) { key in
-                Toggle(ProProfile.label(key), isOn: Binding(get: { options.visibleFields.contains(key) }, set: { enabled in
+                Toggle(ProL10n.text(ProProfile.label(key)), isOn: Binding(get: { options.visibleFields.contains(key) }, set: { enabled in
                     if enabled { options.visibleFields.insert(key) } else { options.visibleFields.remove(key) }
                 }))
             }

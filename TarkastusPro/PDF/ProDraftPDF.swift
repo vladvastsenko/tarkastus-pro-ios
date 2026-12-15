@@ -70,7 +70,7 @@ enum ProDraftPDF {
             add(ProL10n.text("Notes", language: language) + ": " + r.notes)
             fields(r.projectFields, kind: r.kind)
             for m in r.materials ?? [] {
-                add("Material: " + (ProCatalog.categories.first(where: { $0.0 == m.category })?.1 ?? m.category), bold: true)
+                add(ProL10n.text("Material", language: language) + ": " + ProL10n.category(m.category, language: language), bold: true)
                 add([m.surface, m.manufacturer, m.product, m.batch, m.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             }
             evidence(r.evidenceFiles, title: reportTitle(r.kind) + " · " + r.site, pins: r.validPlanPins, targets: r.planTargets)

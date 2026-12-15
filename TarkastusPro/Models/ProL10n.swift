@@ -8,4 +8,9 @@ enum ProL10n {
     static func title(_ kind: ProReportKind, language: String = current) -> String {
         text(kind.title, language: language)
     }
+    static func category(_ key: String, language: String = current) -> String {
+        guard ProCatalog.categories.contains(where: { $0.0 == key }) else { return key }
+        let source = key.prefix(1).uppercased() + key.dropFirst()
+        return text(source, language: language)
+    }
 }
