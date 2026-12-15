@@ -29,10 +29,17 @@ struct ProLocalState: Codable {
         guard current.archive.drafts.isEmpty else {
             throw NSError(domain: "ProRestore", code: 1, userInfo: [NSLocalizedDescriptionKey: "Restore requires an empty report archive. Existing reports have not been changed."])
         }
+        // Refuse to restore over an archive changed since the caller took its snapshot.
+        let disk = try load(root: root)
+        guard disk.archive.version == current.archive.version,
+              disk.archive.drafts == current.archive.drafts,
+              disk.preferences == current.preferences else { throw CocoaError(.fileWriteFileExists) }
         let backup = try ProPrivateBackup.read(bytes)
         let evidence = root.appendingPathComponent("evidence", isDirectory: true)
         let fm = FileManager.default
         try fm.createDirectory(at: evidence, withIntermediateDirectories: true)
+        let info = try evidence.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard info.isDirectory == true, info.isSymbolicLink != true else { throw CocoaError(.fileWriteFileExists) }
         for blob in backup.attachments {
             let target = evidence.appendingPathComponent(blob.item.fileName)
             if fm.fileExists(atPath: target.path) {

@@ -47,6 +47,7 @@ struct ProPrivateBackup: Codable {
         }
         let data = try JSONEncoder().encode(Self(version: 1, archive: archive, preferences: preferences, attachments: blobs))
         guard data.count <= maxBytes else { throw CocoaError(.fileWriteOutOfSpace) }
+        _ = try read(data)
         return data
     }
     static func read(_ data: Data) throws -> Self {

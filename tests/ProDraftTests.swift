@@ -111,6 +111,13 @@ struct ProDraftTests {
         precondition(restoredState.archive.drafts.count == 1)
         let reread = try ProLocalState.load(root: restoreRoot)
         precondition(reread.archive.drafts == restoredState.archive.drafts)
+        let staleSnapshot = ProLocalState(version: 1, archive: ProArchive(), preferences: ProPreferences())
+        do {
+            _ = try ProLocalState.restore(restoreBytes, current: staleSnapshot, root: restoreRoot)
+            fatalError("Stale empty snapshot overwrote newer on-disk reports")
+        } catch { }
+        let preservedState = try ProLocalState.load(root: restoreRoot)
+        precondition(preservedState.archive.drafts == restoredState.archive.drafts)
         do { _ = try ProLocalState.restore(restoreBytes, current: restoredState, root: restoreRoot); fatalError("Existing archive overwritten") } catch {}
         let photoRoot = directory.appendingPathComponent("restore-evidence-source")
         let attachment = try ProAttachmentStore.write(Data([1, 2, 3, 4]), kind: .photo, directory: photoRoot)
