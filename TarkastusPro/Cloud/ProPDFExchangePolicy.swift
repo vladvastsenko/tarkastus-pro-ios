@@ -9,6 +9,7 @@ enum ProPDFExchangePolicy {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         !name.hasPrefix(".") &&
         !name.hasPrefix("tarkastus-pending-") &&
+        !name.lowercased().hasPrefix("draft-tarkastuspro-") &&
         !name.contains("/") && !name.contains("\\") &&
         !name.contains("\u{0}")
     }

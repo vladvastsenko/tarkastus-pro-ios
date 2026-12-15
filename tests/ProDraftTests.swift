@@ -155,6 +155,11 @@ struct ProDraftTests {
         precondition(ProWaterproofingMath.actualPerArea(area: "10", total: "12") == Decimal(string: "1.2"))
         precondition(ProWaterproofingMath.requiredTotal(area: "10", rate: "1,2") == 12)
         precondition(ProWaterproofingMath.actualPerArea(area: "0", total: "12") == nil)
-        print("Pro arithmetic, instrument catalogue, evidence and restore tests passed")
+        precondition(ProDraftMark.labels.count == 25)
+        precondition(ProDraftMark.text("ru").contains("ЧЕРНОВИК"))
+        precondition(ProDraftMark.text("unknown") == ProDraftMark.text("en"))
+        precondition(!ProPDFExchangePolicy.isPDF("DRAFT-TarkastusPro-a.pdf"))
+        precondition(!ProPDFExchangePolicy.isPDF("draft-tarkastuspro-b.pdf"))
+        print("Pro calculations, evidence, restore and draft export policy tests passed")
     }
 }

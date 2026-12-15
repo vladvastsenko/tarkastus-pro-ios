@@ -50,7 +50,8 @@ enum ProDraftPDF {
             }
         }
         func evidence(_ files: [ProAttachment]?, title: String, pins: [ProPlanPin] = [], targets: [ProPlanTarget] = []) {
-            guard let files, !files.isEmpty else { return }
+            let files = (files ?? []).filter { $0.kind != .signature }
+            guard !files.isEmpty else { return }
             groups.append(EvidenceGroup(title: title, files: files, pins: pins, targets: targets))
             add("Evidence pages follow: " + title + " (" + String(files.count) + " files)")
         }
@@ -62,7 +63,7 @@ enum ProDraftPDF {
                 let value = reportProfile.value(key)
                 if !value.isEmpty { add(ProProfile.label(key) + ": " + value) }
             }
-            if reportOptions.showSignature, let signature = reportProfile.signature { evidence([signature], title: "Profile signature · " + r.site) }
+            // Do not render a profile signature in a review-only draft.
             add("Customer: " + r.customer)
             add("Site: " + r.site)
             add("Inspector: " + r.inspector)
@@ -106,7 +107,7 @@ enum ProDraftPDF {
                 context.beginPage()
                 number += 1
                 let style: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 12), .foregroundColor: UIColor.darkGray]
-                ("DRAFT — NOT AN APPROVED REPORT" as NSString).draw(at: CGPoint(x: 36, y: 25), withAttributes: style)
+                (ProDraftMark.text(language) as NSString).draw(in: CGRect(x: 36, y: 25, width: page.width - 155, height: 36), withAttributes: style)
                 if options.showHeader { (profile.header as NSString).draw(in: CGRect(x: 36, y: 51, width: page.width - 160, height: 32), withAttributes: [.font: body]) }
                 if options.showLogo, let logo = profile.logo {
                     do {

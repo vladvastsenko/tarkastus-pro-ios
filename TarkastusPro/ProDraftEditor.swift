@@ -1,5 +1,6 @@
 import SwiftUI
 import PDFKit
+import UniformTypeIdentifiers
 
 struct ProDraftEditor: View {
     @AppStorage("appLanguage") private var language = "en"
@@ -8,6 +9,10 @@ struct ProDraftEditor: View {
     @State var draft: ProDraft
     @State private var draftPreview: PDFDocument?
     @State private var previewError: String?
+    @State private var exportDocument = ProDraftPDFDocument()
+    @State private var exportingDraft = false
+    @State private var exportName = ""
+    @State private var exportNotice: String?
 
     var body: some View {
         Form {
@@ -89,7 +94,17 @@ struct ProDraftEditor: View {
                         draftPreview = document
                     } catch { previewError = error.localizedDescription }
                 }
-                Text("Technical firestop and moisture labels follow the PDF language. Other headings may remain English. Not an approved report.").font(.footnote)
+                Button("Save draft PDF to Files") {
+                    do {
+                        let data = try ProDraftPDF.render(draft, sources: store.archive.drafts)
+                        guard let pdf = PDFDocument(data: data), !pdf.isLocked, pdf.pageCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
+                        exportDocument = ProDraftPDFDocument(data: data)
+                        exportName = "DRAFT-TarkastusPro-" + UUID().uuidString.lowercased()
+                        exportingDraft = true
+                    } catch { previewError = error.localizedDescription }
+                }
+                Text("Drafts are marked on every page and are not added to the shared PDF archive. Technical labels follow the PDF language; other headings may remain English.").font(.footnote)
+                if let exportNotice { Text(exportNotice).font(.footnote) }
                 if let previewError { Text(previewError).foregroundStyle(.red).font(.footnote) }
             }
             Section("Report attachments") {
@@ -99,6 +114,13 @@ struct ProDraftEditor: View {
                         .disabled(draft.planTargets.isEmpty || !(draft.evidenceFiles ?? []).contains(where: { $0.kind == .plan }))
                 }
             }
+        }
+        .fileExporter(isPresented: $exportingDraft, document: exportDocument, contentType: .pdf, defaultFilename: exportName) { result in
+            switch result {
+            case .success: exportNotice = "Draft PDF saved."
+            case .failure(let error): previewError = error.localizedDescription
+            }
+            exportDocument = ProDraftPDFDocument()
         }
         .sheet(isPresented: Binding(get: { draftPreview != nil }, set: { if !$0 { draftPreview = nil } })) {
             NavigationStack {
