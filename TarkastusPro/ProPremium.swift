@@ -132,6 +132,37 @@ final class ProPremium: ObservableObject {
 
 enum ProPremiumWords: Int {
     case subscribe, restore, manage, unavailable, failed, pending, noPurchase, test, monthly, description, legal
+    static func weeklyTrialText() -> String {
+        let language = UserDefaults.standard.string(forKey: "appLanguage") ?? "en"
+        let labels: [String: String] = [
+            "en": "7-day free trial",
+            "fi": "7 päivän maksuton kokeilu",
+            "ru": "7 дней бесплатно",
+            "et": "7-päevane tasuta prooviperiood",
+            "sv": "7 dagars gratis provperiod",
+            "nb": "7 dagers gratis prøveperiode",
+            "da": "7 dages gratis prøveperiode",
+            "lv": "7 dienu bezmaksas izmēģinājums",
+            "fr": "Essai gratuit de 7 jours",
+            "es": "7 días de prueba gratuita",
+            "it": "Prova gratuita di 7 giorni",
+            "pl": "7 dni bezpłatnego okresu próbnego",
+            "nl": "7 dagen gratis proberen",
+            "pt": "7 dias de teste gratuito",
+            "cs": "7denní bezplatná zkušební doba",
+            "sk": "7-dňová bezplatná skúšobná doba",
+            "hu": "7 napos ingyenes próbaidőszak",
+            "ro": "Perioadă de probă gratuită de 7 zile",
+            "bg": "7-дневен безплатен пробен период",
+            "hr": "7 dana besplatnog probnog razdoblja",
+            "sl": "7-dnevno brezplačno preizkusno obdobje",
+            "el": "Δωρεάν δοκιμή 7 ημερών",
+            "uk": "7 днів безкоштовного пробного періоду",
+            "de": "7 Tage kostenlos testen",
+            "lt": "7 dienų nemokamas bandomasis laikotarpis"
+        ]
+        return labels[language] ?? labels["en"]!
+    }
     static func text(_ key: Self) -> String {
         let language = UserDefaults.standard.string(forKey: "appLanguage") ?? "en"
         let table: [String: [String]] = [
@@ -176,9 +207,12 @@ struct ProPremiumView: View {
                 if let product = premium.product {
                     Text(product.displayPrice + " / " + ProPremiumWords.text(.monthly)).font(.headline)
                     Text(product.description)
-                    if let subscription = product.subscription, let offer = subscription.introductoryOffer,
-                       offer.paymentMode == .freeTrial, trialEligible {
-                        Text(offer.period.unit == .day && offer.period.value == 7 ? "7-day free trial" : "Introductory free trial available")
+                    if premium.canPurchase, !premium.entitled, trialEligible,
+                       let offer = product.subscription?.introductoryOffer,
+                       offer.paymentMode == .freeTrial, offer.periodCount == 1,
+                       (offer.period.unit == .day && offer.period.value == 7) ||
+                       (offer.period.unit == .week && offer.period.value == 1) {
+                        Text(verbatim: ProPremiumWords.weeklyTrialText())
                     }
                     Text(ProPremiumWords.text(.legal)).font(.caption)
                     Button(ProPremiumWords.text(.subscribe)) {
@@ -201,6 +235,7 @@ struct ProPremiumView: View {
         .navigationTitle(Text(verbatim: "Premium"))
         .task {
             await premium.loadProduct()
+            trialEligible = false
             if let subscription = premium.product?.subscription { trialEligible = await subscription.isEligibleForIntroOffer }
         }
     }
