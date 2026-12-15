@@ -95,6 +95,16 @@ struct ProDraftTests {
         let bound = ProCompanyBinding(identity: "account", folder: "one", name: "Company")
         let binding = try JSONEncoder().encode(bound)
         do { try ProCompanyBinding.validate(existing: binding, identity: "other", folder: "one"); fatalError("Cross-account binding accepted") } catch {}
-        print("Pro local, plan, PDF exchange and backup tests passed")
+        let restoreRoot = directory.appendingPathComponent("restore")
+        let emptyState = try ProLocalState.load(root: restoreRoot)
+        var sourceArchive = ProArchive()
+        sourceArchive.upsert(ProDraft(kind: .firestop))
+        let restoreBytes = try ProPrivateBackup.create(archive: sourceArchive, preferences: ProPreferences(), root: evidenceDir)
+        let restoredState = try ProLocalState.restore(restoreBytes, current: emptyState, root: restoreRoot)
+        precondition(restoredState.archive.drafts.count == 1)
+        let reread = try ProLocalState.load(root: restoreRoot)
+        precondition(reread.archive.drafts == restoredState.archive.drafts)
+        do { _ = try ProLocalState.restore(restoreBytes, current: restoredState, root: restoreRoot); fatalError("Existing archive overwritten") } catch {}
+        print("Pro local, plan, PDF exchange, backup and restore tests passed")
     }
 }

@@ -8,14 +8,19 @@ final class ProStore: ObservableObject {
     @Published var error: String?
     @Published private(set) var preferences = ProPreferences()
     @Published private(set) var preferencesAvailable = false
-    private let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("TarkastusPro", isDirectory: true).appendingPathComponent("drafts.json")
-
     init() {
-        do { preferences = try ProPreferences.load(); preferencesAvailable = true }
-        catch { self.error = "Unable to load personal settings. Existing settings have not been overwritten." }
-        do { archive = try ProArchive.read(from: file); available = true }
-        catch { self.error = "Unable to open the existing archive. No files have been overwritten." }
+        do {
+            let state = try ProLocalState.load()
+            archive = state.archive; preferences = state.preferences
+            available = true; preferencesAvailable = true
+        } catch { self.error = "Unable to load existing data. No files have been overwritten." }
+    }
+
+    func restoreBackup(_ data: Data) throws {
+        guard available, preferencesAvailable else { throw CocoaError(.fileReadCorruptFile) }
+        let next = try ProLocalState.restore(data, current: ProLocalState(version: 1, archive: archive, preferences: preferences))
+        archive = next.archive
+        preferences = next.preferences
     }
 
     func newDraft(_ kind: ProReportKind) -> ProDraft {
@@ -28,7 +33,7 @@ final class ProStore: ObservableObject {
 
     func savePreferences(_ next: ProPreferences) -> Bool {
         guard preferencesAvailable else { return false }
-        do { try next.save(); preferences = next; return true }
+        do { try ProLocalState(version: 1, archive: archive, preferences: next).save(); preferences = next; return true }
         catch { self.error = error.localizedDescription; return false }
     }
 
@@ -38,7 +43,7 @@ final class ProStore: ObservableObject {
         var updated = draft
         updated.modifiedAt = Date()
         next.upsert(updated)
-        do { try next.write(to: file); archive = next; return true }
+        do { try ProLocalState(version: 1, archive: next, preferences: preferences).save(); archive = next; return true }
         catch { self.error = error.localizedDescription; return false }
     }
 }
