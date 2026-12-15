@@ -54,6 +54,7 @@ struct ProDraft: Codable, Identifiable, Equatable {
     var fireEntries: [ProEvidenceEntry] = []
     var moisturePoints: [ProMeasurementPoint] = []
     var sourceReportIDs: [UUID] = []
+    var planPins: [ProPlanPin]? = nil
     var evidenceFiles: [ProAttachment]? = nil
     private(set) var nextNumber = 1
 

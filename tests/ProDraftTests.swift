@@ -69,6 +69,19 @@ struct ProDraftTests {
         snap.profileSnapshot = profile
         profile.firstName = "Changed"
         precondition(snap.profileSnapshot?.firstName == "Test")
-        print("Pro draft, archive, catalogue, evidence, attachment and layout tests passed")
+        var marked = ProDraft(kind: .firestop)
+        marked.addFireEntry()
+        let plan = ProAttachment(id: UUID(), kind: .plan, byteCount: 123)
+        marked.evidenceFiles = [plan]
+        let target = marked.fireEntries[0].id
+        marked.setPlanPin(target: target, plan: plan.id, page: 0, x: 0.25, y: 0.75)
+        precondition(marked.validPlanPins.count == 1)
+        marked.setPlanPin(target: target, plan: plan.id, page: 1, x: 0.5, y: 0.5)
+        precondition(marked.validPlanPins.count == 1 && marked.validPlanPins[0].page == 1)
+        marked.setPlanPin(target: target, plan: plan.id, page: 1, x: -1, y: 0.5)
+        precondition(marked.validPlanPins[0].x == 0.5)
+        marked.evidenceFiles = []
+        precondition(marked.validPlanPins.isEmpty)
+        print("Pro draft, archive, catalogue, evidence, attachment, layout and plan tests passed")
     }
 }

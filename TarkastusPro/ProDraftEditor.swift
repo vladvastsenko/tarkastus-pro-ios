@@ -70,6 +70,9 @@ struct ProDraftEditor: View {
                 }
             }
             Section("Draft PDF") {
+                Picker("PDF technical language", selection: $draft.pdfLanguage) {
+                    ForEach(AppLanguage.allCases) { item in Text(item.flag + "  " + item.name).tag(item.rawValue) }
+                }
                 NavigationLink("PDF layout") {
                     Form { ProPDFOptionsForm(options: Binding(get: { draft.pdfOptions ?? ProPDFOptions() }, set: { draft.pdfOptions = $0 })) }
                         .navigationTitle("PDF layout")
@@ -81,11 +84,15 @@ struct ProDraftEditor: View {
                         draftPreview = document
                     } catch { previewError = error.localizedDescription }
                 }
-                Text("English review copy only. Not a final report or a technical approval.").font(.footnote)
+                Text("Technical firestop and moisture labels follow the PDF language. Other headings may remain English. Not an approved report.").font(.footnote)
                 if let previewError { Text(previewError).foregroundStyle(.red).font(.footnote) }
             }
             Section("Report attachments") {
                 ProEvidenceEditor(files: $draft.evidenceFiles, kinds: [.photo, .plan, .signature])
+                if draft.kind == .firestop || draft.kind == .moisture {
+                    NavigationLink("Plan marks") { ProPlanEditor(draft: $draft) }
+                        .disabled(draft.planTargets.isEmpty || !(draft.evidenceFiles ?? []).contains(where: { $0.kind == .plan }))
+                }
             }
         }
         .sheet(isPresented: Binding(get: { draftPreview != nil }, set: { if !$0 { draftPreview = nil } })) {

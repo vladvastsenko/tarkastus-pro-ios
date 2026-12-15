@@ -9,8 +9,16 @@ enum ProDraftPDF {
     private struct EvidenceGroup {
         let title: String
         let files: [ProAttachment]
+        let pins: [ProPlanPin]
+        let targets: [ProPlanTarget]
     }
     static func render(_ draft: ProDraft, sources: [ProDraft]) throws -> Data {
+        let language = draft.pdfLanguage
+        func label(_ key: String, kind: ProReportKind) -> String { ProTechnicalLanguage.label(key, kind: kind, language: language) }
+        func reportTitle(_ kind: ProReportKind) -> String {
+            if kind == .firestop || kind == .moisture { return label("title", kind: kind) }
+            return kind.title
+        }
         let options = draft.pdfOptions ?? ProPDFOptions()
         let profile = draft.profileSnapshot ?? ProProfile()
         let page = CGRect(x: 0, y: 0, width: options.isA3 ? 842 : 595, height: options.isA3 ? 1191 : 842)
@@ -37,16 +45,17 @@ enum ProDraftPDF {
             for key in values.keys.sorted() {
                 guard let value = values[key], !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
                 if key == "result" && kind == .firestop { add("Inspection status: not approved (draft)"); continue }
-                add(ProSchema.label(key, kind: kind) + ": " + value)
+                let displayed = kind == .moisture && ["method", "unit", "purpose", "scope"].contains(key) ? label(value, kind: kind) : value
+                add(label(key, kind: kind) + ": " + displayed)
             }
         }
-        func evidence(_ files: [ProAttachment]?, title: String) {
+        func evidence(_ files: [ProAttachment]?, title: String, pins: [ProPlanPin] = [], targets: [ProPlanTarget] = []) {
             guard let files, !files.isEmpty else { return }
-            groups.append(EvidenceGroup(title: title, files: files))
+            groups.append(EvidenceGroup(title: title, files: files, pins: pins, targets: targets))
             add("Evidence pages follow: " + title + " (" + String(files.count) + " files)")
         }
         for r in reports {
-            add(r.kind.title, bold: true)
+            add(reportTitle(r.kind), bold: true)
             let reportProfile = r.profileSnapshot ?? ProProfile()
             let reportOptions = r.pdfOptions ?? ProPDFOptions()
             for key in ProProfile.fields where reportOptions.visibleFields.contains(key) {
@@ -63,21 +72,21 @@ enum ProDraftPDF {
                 add("Material: " + (ProCatalog.categories.first(where: { $0.0 == m.category })?.1 ?? m.category), bold: true)
                 add([m.surface, m.manufacturer, m.product, m.batch, m.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             }
-            evidence(r.evidenceFiles, title: r.kind.title + " · " + r.site)
+            evidence(r.evidenceFiles, title: reportTitle(r.kind) + " · " + r.site, pins: r.validPlanPins, targets: r.planTargets)
             for entry in r.fireEntries {
-                add("Firestop " + String(entry.number), bold: true)
+                add(label("entry", kind: .firestop) + " F" + String(entry.number), bold: true)
                 fields(entry.values, kind: .firestop)
                 let issues = ProFireEvidence.issues(entry, site: r.site, inspector: r.inspector)
-                for issue in issues { add("Check: " + ProSchema.label(issue, kind: .firestop)) }
+                for issue in issues { add("Check: " + label(issue, kind: .firestop)) }
                 evidence(entry.evidenceFiles, title: r.site + " · Firestop " + String(entry.number))
             }
             for point in r.moisturePoints {
-                let name = "Point " + String(point.number)
+                let name = label("point", kind: .moisture) + " M" + String(point.number)
                 add(name, bold: true)
                 fields(point.values, kind: .moisture)
                 evidence(point.evidenceFiles, title: r.site + " · " + name)
                 for reading in point.readings {
-                    let title = name + " · Reading " + String(reading.number)
+                    let title = name + " · " + label("reading", kind: .moisture) + " " + String(reading.number)
                     add(title, bold: true)
                     fields(reading.values, kind: .moisture)
                     evidence(reading.evidenceFiles, title: r.site + " · " + title)
@@ -164,7 +173,10 @@ enum ProDraftPDF {
                             for index in 0..<plan.pageCount {
                                 guard failure == nil else { return }
                                 guard let planPage = plan.page(at: index) else { throw CocoaError(.fileReadCorruptFile) }
-                                imagePage(planPage.thumbnail(of: CGSize(width: 1500, height: 1800), for: .mediaBox), caption: caption + " · " + String(index + 1))
+                                let original = ProPlanImage.image(planPage)
+                                let marks = group.pins.filter { $0.planID == item.id && $0.page == index }
+                                let image = marks.isEmpty ? original : ProPlanImage.marked(original, pins: marks, targets: group.targets)
+                                imagePage(image, caption: caption + " · " + String(index + 1))
                             }
                         } else {
                             guard let image = UIImage(data: bytes) else { throw CocoaError(.fileReadCorruptFile) }
