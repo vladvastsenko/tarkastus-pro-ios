@@ -35,6 +35,7 @@ struct ProPlanEditor: View {
     @State private var selectedPlan: UUID?
     @State private var selectedTarget: UUID?
     @State private var pageIndex = 0
+    @State private var zoom: CGFloat = 1
     @State private var document: PDFDocument?
     @State private var error: String?
     private var plans: [ProAttachment] { (draft.evidenceFiles ?? []).filter { $0.kind == .plan } }
@@ -58,28 +59,36 @@ struct ProPlanEditor: View {
                 }.padding(.horizontal)
                 Text("Choose an entry, then tap its location on the plan.").font(.footnote)
                 let image = ProPlanImage.image(page)
+                HStack {
+                    Button { zoom = max(1, zoom - 0.5) } label: { Image(systemName: "minus.magnifyingglass") }.disabled(zoom <= 1)
+                    Slider(value: $zoom, in: 1...4, step: 0.25)
+                    Button { zoom = min(4, zoom + 0.5) } label: { Image(systemName: "plus.magnifyingglass") }.disabled(zoom >= 4)
+                }.buttonStyle(.borderless)
                 GeometryReader { geo in
-                    let scale = min(geo.size.width / max(image.size.width, 1), geo.size.height / max(image.size.height, 1))
+                    let scale = min(geo.size.width / max(image.size.width, 1), geo.size.height / max(image.size.height, 1)) * zoom
                     let width = image.size.width * scale
                     let height = image.size.height * scale
-                    ZStack {
-                        Image(uiImage: image).resizable().frame(width: width, height: height)
-                        ForEach(draft.validPlanPins.filter { $0.planID == selectedPlan && $0.page == pageIndex }) { pin in
-                            Text(draft.planTargets.first(where: { $0.id == pin.id })?.label ?? "")
-                                .font(.caption.bold()).padding(6).background(.orange, in: Circle())
-                                .position(x: pin.x * width, y: pin.y * height)
+                    ScrollView([.horizontal, .vertical]) {
+                        ZStack {
+                            Image(uiImage: image).resizable().frame(width: width, height: height)
+                            ForEach(draft.validPlanPins.filter { $0.planID == selectedPlan && $0.page == pageIndex }) { pin in
+                                Text(draft.planTargets.first(where: { $0.id == pin.id })?.label ?? "")
+                                    .font(.caption.bold()).padding(6).background(.orange, in: Circle())
+                                    .position(x: pin.x * width, y: pin.y * height)
+                                    .allowsHitTesting(false)
+                            }
                         }
+                        .frame(width: width, height: height)
+                        .clipped()
+                        .contentShape(Rectangle())
+                        .gesture(SpatialTapGesture().onEnded { value in
+                            guard let target = selectedTarget, let plan = selectedPlan, width > 0, height > 0,
+                                  CGRect(x: 0, y: 0, width: width, height: height).contains(value.location) else { return }
+                            draft.setPlanPin(target: target, plan: plan, page: pageIndex,
+                                             x: value.location.x / width, y: value.location.y / height)
+                        })
+                        .frame(minWidth: geo.size.width, minHeight: geo.size.height)
                     }
-                    .frame(width: width, height: height)
-                    .clipped()
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 0).onEnded { value in
-                        guard let target = selectedTarget, let plan = selectedPlan, width > 0, height > 0 else { return }
-                        draft.setPlanPin(target: target, plan: plan, page: pageIndex,
-                                         x: min(1, max(0, value.location.x / width)),
-                                         y: min(1, max(0, value.location.y / height)))
-                    })
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 Button("Remove selected mark", role: .destructive) {
                     if let target = selectedTarget { draft.removePlanPin(target: target) }
@@ -98,10 +107,12 @@ struct ProPlanEditor: View {
             load()
         }
         .onChange(of: selectedPlan) { _ in load() }
+        .onChange(of: pageIndex) { _ in zoom = 1 }
     }
     private func load() {
         document = nil
         pageIndex = 0
+        zoom = 1
         error = nil
         guard let plan = plans.first(where: { $0.id == selectedPlan }) else { return }
         do {
