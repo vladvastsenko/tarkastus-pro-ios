@@ -63,7 +63,7 @@ struct TarkastusProApp: App {
             NavigationStack {
                 List {
                     Section {
-                        Text("Development build — local drafts only. Technical validation and final PDFs are not yet available.")
+                        Text("Development build — finished free-form PDFs available. Technical protocols remain drafts.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     Section("New report") {
@@ -95,6 +95,9 @@ struct TarkastusProApp: App {
                 }
                 .safeAreaInset(edge: .bottom) {
                     if ProAds.allowed(premium, network) && ads.ready { ProTestBanner().frame(width: 320, height: 50) }
+                }
+                .onAppear {
+                    Task { await ads.showPending(premium: premium, network: network) }
                 }
                 .scrollContentBackground(.hidden)
                 .background(Color(red: 1, green: 0.96, blue: 0.91))

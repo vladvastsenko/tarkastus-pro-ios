@@ -160,6 +160,25 @@ struct ProDraftTests {
         precondition(ProDraftMark.text("unknown") == ProDraftMark.text("en"))
         precondition(!ProPDFExchangePolicy.isPDF("DRAFT-TarkastusPro-a.pdf"))
         precondition(!ProPDFExchangePolicy.isPDF("draft-tarkastuspro-b.pdf"))
-        print("Pro calculations, evidence, restore and draft export policy tests passed")
+        var free = ProDraft(kind: .freeform)
+        precondition(!ProFinalExport.eligible(free))
+        free.site = "Site A"
+        free.projectFields = ["Title": "Report", "Content": "Document text"]
+        precondition(ProFinalExport.eligible(free))
+        precondition(ProFinalExport.name(free) == "Report_Site A")
+        var technical = ProDraft(kind: .firestop)
+        technical.site = free.site
+        technical.projectFields = free.projectFields
+        precondition(!ProFinalExport.eligible(technical))
+        free.sourceReportIDs = [technical.id]
+        precondition(!ProFinalExport.eligible(free))
+        let exportRoot = directory.appendingPathComponent("export")
+        try FileManager.default.createDirectory(at: exportRoot, withIntermediateDirectories: true)
+        let first = try ProPDFExchangePolicy.storeSnapshot(Data("%PDF-test-one".utf8), name: "Report_Site A", directory: exportRoot)
+        let second = try ProPDFExchangePolicy.storeSnapshot(Data("%PDF-test-two".utf8), name: "Report_Site A", directory: exportRoot)
+        precondition(first.lastPathComponent == "Report_Site A.pdf" && second.lastPathComponent == "Report_Site A_2.pdf")
+        let originalPDF = try Data(contentsOf: first)
+        precondition(originalPDF == Data("%PDF-test-one".utf8))
+        print("Pro calculation, restore and final free-form export tests passed")
     }
 }

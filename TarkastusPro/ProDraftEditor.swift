@@ -5,6 +5,9 @@ import UniformTypeIdentifiers
 struct ProDraftEditor: View {
     @AppStorage("appLanguage") private var language = "en"
     @EnvironmentObject private var store: ProStore
+    @EnvironmentObject private var premium: ProPremium
+    @EnvironmentObject private var network: ProNetwork
+    @EnvironmentObject private var ads: ProAds
     @Environment(\.dismiss) private var dismiss
     @State var draft: ProDraft
     @State private var draftPreview: PDFDocument?
@@ -13,6 +16,8 @@ struct ProDraftEditor: View {
     @State private var exportingDraft = false
     @State private var exportName = ""
     @State private var exportNotice: String?
+    @State private var confirmFinalExport = false
+    @State private var finalURL: URL?
 
     var body: some View {
         Form {
@@ -107,6 +112,14 @@ struct ProDraftEditor: View {
                 if let exportNotice { Text(exportNotice).font(.footnote) }
                 if let previewError { Text(previewError).foregroundStyle(.red).font(.footnote) }
             }
+            if draft.kind == .freeform {
+                Section("Finished PDF") {
+                    Text("Save a finished free-form document, not a technical approval. Signatures are not included yet.").font(.footnote)
+                    Button("Save finished PDF") { confirmFinalExport = true }
+                        .disabled(!store.available || !ProFinalExport.eligible(draft))
+                    if let finalURL { ShareLink(item: finalURL) }
+                }
+            }
             Section("Report attachments") {
                 ProEvidenceEditor(files: $draft.evidenceFiles, kinds: [.photo, .plan, .signature])
                 if draft.kind == .firestop || draft.kind == .moisture {
@@ -115,6 +128,10 @@ struct ProDraftEditor: View {
                 }
             }
         }
+        .confirmationDialog("Save finished free-form PDF?", isPresented: $confirmFinalExport, titleVisibility: .visible) {
+            Button("Save PDF") { finalize() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("The document will be added to the shared PDF archive. Existing PDF files will not be overwritten. Google Drive transfer still requires a separate synchronization.") }
         .fileExporter(isPresented: $exportingDraft, document: exportDocument, contentType: .pdf, defaultFilename: exportName) { result in
             switch result {
             case .success: exportNotice = "Draft PDF saved."
@@ -131,6 +148,20 @@ struct ProDraftEditor: View {
         }
         .navigationTitle(ProL10n.title(draft.kind))
         .toolbar { Button("Save draft") { if store.save(draft) { dismiss() } }.disabled(!store.available) }
+    }
+
+    private func finalize() {
+        do {
+            guard premium.hasPremium || network.status == .online else { throw CocoaError(.fileWriteUnknown) }
+            try ProFinalExport.validate(draft)
+            let data = try ProDraftPDF.render(draft, sources: [], finalizedFreeform: true)
+            guard let pdf = PDFDocument(data: data), !pdf.isLocked, pdf.pageCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
+            guard store.save(draft) else { throw CocoaError(.fileWriteUnknown) }
+            let root = try ProSharedPDFArchive.directory()
+            finalURL = try ProPDFExchangePolicy.storeSnapshot(data, name: ProFinalExport.name(draft), directory: root)
+            ads.recordExport(premium: premium, network: network)
+            exportNotice = "Finished PDF saved."
+        } catch { previewError = error.localizedDescription }
     }
 }
 
@@ -237,8 +268,8 @@ struct ProReadingEditor: View {
                     ForEach(ProSchema.moistureMethods, id: \.self) { Text(ProTechnicalLanguage.label($0, kind: .moisture, language: language)).tag($0) }
                 }.disabled(hasEvidence)
                 Picker("Unit", selection: Binding(get: { unit }, set: { reading.values["unit"] = $0 })) {
-                    ForEach(ProSchema.units(for: method), id: \.self) { Text(ProTechnicalLanguage.label($0, kind: .moisture, language: language)).tag($0) }
-                }.disabled(hasEvidence)
+                    ForEach(ProMoistureDevices.units(method: method, instrument: reading.values["instrument"] ?? ""), id: \.self) { Text(ProTechnicalLanguage.label($0, kind: .moisture, language: language)).tag($0) }
+                }.disabled(hasMeasuredEvidence)
                 if hasEvidence { Text("Add a new reading to change the method or unit.").font(.footnote) }
                 if !hasEvidence {
                     Menu("Choose instrument") {
@@ -291,6 +322,9 @@ struct ProReadingEditor: View {
             }
         }
         .navigationTitle(ProL10n.text("Reading") + " " + String(reading.number))
+    }
+    private var hasMeasuredEvidence: Bool {
+        !(reading.evidenceFiles ?? []).isEmpty || reading.values.contains { key, value in !["method", "unit", "instrument"].contains(key) && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
     private var hasEvidence: Bool {
         !(reading.evidenceFiles ?? []).isEmpty || reading.values.contains { key, value in !["method","unit"].contains(key) && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

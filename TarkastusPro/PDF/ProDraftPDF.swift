@@ -12,7 +12,8 @@ enum ProDraftPDF {
         let pins: [ProPlanPin]
         let targets: [ProPlanTarget]
     }
-    static func render(_ draft: ProDraft, sources: [ProDraft]) throws -> Data {
+    static func render(_ draft: ProDraft, sources: [ProDraft], finalizedFreeform: Bool = false) throws -> Data {
+        if finalizedFreeform { try ProFinalExport.validate(draft) }
         let language = draft.pdfLanguage
         func label(_ key: String, kind: ProReportKind) -> String { ProTechnicalLanguage.label(key, kind: kind, language: language) }
         func reportTitle(_ kind: ProReportKind) -> String {
@@ -68,7 +69,12 @@ enum ProDraftPDF {
             add(ProL10n.text("Site", language: language) + ": " + r.site)
             add(ProL10n.text("Inspector", language: language) + ": " + r.inspector)
             add(ProL10n.text("Notes", language: language) + ": " + r.notes)
-            fields(r.projectFields, kind: r.kind)
+            if finalizedFreeform {
+                add(r.projectFields["Title"] ?? "", bold: true)
+                add(r.projectFields["Content"] ?? "")
+            } else {
+                fields(r.projectFields, kind: r.kind)
+            }
             for m in r.materials ?? [] {
                 add(ProL10n.text("Material", language: language) + ": " + ProL10n.category(m.category, language: language), bold: true)
                 add([m.surface, m.manufacturer, m.product, m.batch, m.notes].filter { !$0.isEmpty }.joined(separator: " · "))
@@ -107,7 +113,8 @@ enum ProDraftPDF {
                 context.beginPage()
                 number += 1
                 let style: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 12), .foregroundColor: UIColor.darkGray]
-                (ProDraftMark.text(language) as NSString).draw(in: CGRect(x: 36, y: 25, width: page.width - 155, height: 36), withAttributes: style)
+                let pageLabel = finalizedFreeform ? ProL10n.title(.freeform, language: language) : ProDraftMark.text(language)
+                (pageLabel as NSString).draw(in: CGRect(x: 36, y: 25, width: page.width - 155, height: 36), withAttributes: style)
                 if options.showHeader { (profile.header as NSString).draw(in: CGRect(x: 36, y: 51, width: page.width - 160, height: 32), withAttributes: [.font: body]) }
                 if options.showLogo, let logo = profile.logo {
                     do {
