@@ -30,7 +30,7 @@ struct ProMeasurementPoint: Codable, Identifiable, Equatable {
     private(set) var nextReadingNumber = 1
 
     mutating func addReading() {
-        readings.append(ProEvidenceEntry(number: nextReadingNumber))
+        readings.append(ProEvidenceEntry(number: nextReadingNumber, values: ["method": "surface", "unit": "index"]))
         nextReadingNumber += 1
     }
 }

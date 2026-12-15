@@ -1,0 +1,251 @@
+import Foundation
+
+// Stable Android field identifiers, not localized display strings.
+// Source: Android Pro integration/pro-release-candidate d99de20e.
+enum ProSchema {
+    static let fireProject = ["mode","customer","site","contractor","installer","inspector","date","notes","signature"]
+    static let fireEntry = ["drawingId","location","date","installer","inspector","detail","construction","thickness","density","service","diameter","pipeWall","pipeEnds","insulation","insulationDetail","opening","gap","spacing","depth","backing","fixings","manufacturer","product","additional","batch","eta","etaDetail","dop","revision","requiredEi","documentedEi","rating","quantity","airTemp","substrateTemp","humidity","conditions","marking","concealed","result","correction","notes","next","before","after"]
+    static let moistureProject = ["purpose","customer","site","inspector","certificate","date","reason","structure","thickness","casting","dryDirection","scope","limitations","conclusion","action","signature"]
+    static let moisturePoint = ["location","material","notes","photos"]
+    static let moistureReading = ["date","material","method","unit","instrument","serial","calibration","scale","depth","assessmentDepth","screedThickness","sampleRange","sampleMass","pressure","wetMass","dryMass","ovenTemp","heating","coveringType","testMinutes","protocol","dryEnd","prepared","probeTime","seal","requiredWait","stabilized","airTemp","airRh","sampleTemp","rbkRaw","rbkCalibrated","rbkTempCorrection","rbkCapacityCorrection","uncertainty","value","reference","limit","scope","source","conditions","rbkEvidence","reviewed","series","notes","photos"]
+
+    static let waterproofingGroups: [(String, [String])] = [
+        ("Parties and work dates", ["clientPhone", "clientEmail", "installerName", "installerCertificateNumber", "installerPhone", "installerEmail", "workStartDate", "workEndDate"]),
+        ("Substrate and work conditions", ["wallSubstrate", "floorSubstrate", "roomTemperatureC", "relativeHumidityPercent", "substrateMoisturePercent"]),
+        ("Construction and dimensions", ["floorHeating", "thresholdOrDrainLiftMm", "floorSlopes"]),
+        ("Areas and consumption", ["wallAreaM2", "wallRequiredWaterproofingConsumptionPerM2", "wallWaterproofingConsumptionLitres", "floorAreaM2", "floorRequiredWaterproofingConsumptionPerM2", "floorWaterproofingConsumptionLitres"]),
+        ("Dry film thickness", ["wallDryFilmThicknessMm", "wallRequiredMinimumThicknessMm", "floorDryFilmThicknessMm", "floorRequiredMinimumThicknessMm"]),
+        ("Inspection", ["inspectionResult", "inspectionDate", "inspectorCertificateNumber", "inspectorPhone", "inspectorEmail", "additionalNotes"])
+    ]
+
+    static let fireLabels: [String: String] = [
+        "title": "Firestop report",
+        "project": "Project and responsible persons",
+        "add": "Add firestop",
+        "entry": "Firestop",
+        "customer": "Customer",
+        "site": "Site / address",
+        "contractor": "Contractor",
+        "installer": "Installer",
+        "inspector": "Inspector",
+        "date": "Date and time",
+        "detail": "Design detail / drawing revision",
+        "location": "Location / floor / room / identifier",
+        "construction": "Separating structure / material",
+        "thickness": "Structure thickness (mm)",
+        "service": "Service / pipe / cable type and material",
+        "diameter": "Service diameter (mm)",
+        "opening": "Opening dimensions (mm)",
+        "depth": "Seal depth / measured thickness (mm)",
+        "manufacturer": "Manufacturer",
+        "product": "Product / system",
+        "additional": "Other components and quantities",
+        "batch": "Batch / lot number",
+        "eta": "ETA or other suitability evidence and reference",
+        "dop": "DoP / installation instructions",
+        "rating": "Required / documented fire resistance (EI)",
+        "conditions": "Installation conditions (air and substrate temperature, humidity)",
+        "marking": "Identification label / marking",
+        "concealed": "Inspection before concealment",
+        "result": "Inspection result",
+        "correction": "Deviations and corrective action",
+        "notes": "Additional notes / measurements",
+        "before": "Photos before installation",
+        "after": "Photos after installation",
+        "warning": "This report records observations only. Verify the complete installed system against the approved design and applicable evidence; a product name does not establish fire resistance.",
+        "accepted": "Accepted by inspector",
+        "rejected": "Rejected",
+        "pending": "Not yet inspected",
+        "mode": "Report purpose",
+        "installation": "Installation and measurements",
+        "inspection": "Inspection and maintenance",
+        "next": "Next inspection / maintenance",
+        "source": "Manufacturer documentation",
+        "drawingId": "Firestop ID on drawing",
+        "requiredEi": "Required EI class",
+        "documentedEi": "Documented EI class",
+        "insulation": "Pipe insulation / material / thickness",
+        "gap": "Annular gap (mm)",
+        "spacing": "Spacing between penetrations (mm)",
+        "backing": "Backing material / depth",
+        "fixings": "Fixings / spacing / installation side",
+        "revision": "Document revision and date",
+        "missingAttachment": "Missing or unreadable evidence attachment",
+        "pipeWall": "Pipe wall thickness (mm)",
+        "pipeEnds": "Pipe end configuration (U/U, U/C, C/U, C/C)",
+        "insulationDetail": "Insulation length / density / arrangement",
+        "density": "Construction density (kg/m³)",
+        "etaDetail": "ETA annex / table / installation detail",
+        "quantity": "Quantity installed / inspected",
+        "airTemp": "Air temperature (°C)",
+        "substrateTemp": "Substrate temperature (°C)",
+        "humidity": "Relative humidity (%)",
+        "eiBelow": "Documented EI is lower than required EI",
+        "linearEta": "Linear joint ETA alone does not demonstrate a penetration seal",
+        "references": "Reference documents (not an automatic approval)",
+        "search": "Find firestop by number, ID or location",
+        "all": "Show all",
+        "copyEntry": "Copy design and product data",
+        "noMatches": "No matching firestops",
+        "clearSearch": "Clear search"
+    ]
+    static let moistureLabels: [String: String] = [
+        "title": "Moisture report",
+        "purpose": "Report purpose",
+        "survey": "Moisture survey",
+        "measurement": "Moisture measurement",
+        "covering": "Covering readiness",
+        "drying": "Drying monitoring",
+        "damage": "Water damage survey",
+        "project": "Project",
+        "customer": "Customer",
+        "site": "Site / address",
+        "inspector": "Measuring specialist",
+        "certificate": "Certificate / qualification",
+        "date": "Date and time",
+        "reason": "Reason / background",
+        "structure": "Structure and layers",
+        "thickness": "Structure thickness (mm)",
+        "casting": "Casting date",
+        "dryDirection": "Drying direction",
+        "limitations": "Scope and limitations",
+        "conclusion": "Specialist conclusion",
+        "action": "Recommended action / follow-up",
+        "point": "Measurement point",
+        "addPoint": "Add measurement point",
+        "location": "Location / floor / room",
+        "material": "Material",
+        "reading": "Measurement",
+        "addReading": "Add repeat measurement",
+        "method": "Method",
+        "surface": "Surface indicator",
+        "borehole": "Borehole RH",
+        "sample": "Sample-piece RH",
+        "pin": "Pin measurement",
+        "monitor": "Monitoring",
+        "unit": "Unit",
+        "index": "Instrument scale / index",
+        "rh": "% RH",
+        "mass": "Mass moisture %",
+        "wme": "Wood moisture equivalent %",
+        "value": "Reading",
+        "depth": "Depth (mm)",
+        "instrument": "Instrument / probe",
+        "serial": "Serial number",
+        "calibration": "Calibration / check date",
+        "airTemp": "Air temperature (°C)",
+        "airRh": "Air RH (%)",
+        "sampleTemp": "Material / sample temperature (°C)",
+        "prepared": "Preparation / drilling / sampling time",
+        "stabilized": "Stabilization / measurement time",
+        "uncertainty": "Uncertainty (same unit as reading)",
+        "reference": "Comparison reading / reference area",
+        "limit": "Limit (same unit)",
+        "source": "Limit source / revision",
+        "conditions": "Conditions / procedure",
+        "notes": "Observations",
+        "photos": "Photos",
+        "history": "Measurement history",
+        "chart": "Trend chart",
+        "series": "Comparable series ID (confirm same method, material, depth and scale)",
+        "warning": "Indicative comparison only. Surface readings are not RH. Verify method, conditions and limits against current instructions. The specialist determines suitability.",
+        "below": "Below limit",
+        "above": "Above limit",
+        "borderline": "Uncertainty overlaps limit",
+        "unknown": "Not evaluated",
+        "strict": "Strictly below (<)",
+        "inclusive": "At or below (≤)",
+        "catalog": "Reference catalog",
+        "manual": "Manual entry",
+        "signature": "Signature",
+        "scope": "Measurement scope / exclusions",
+        "invalid": "Invalid or incomplete measurement",
+        "scale": "Instrument scale / mode",
+        "applyReference": "Apply reference after checking conditions",
+        "comparison": "Limit comparison",
+        "probeTime": "Probe installation time",
+        "assessmentDepth": "Assessment depth (mm), verified for this limit",
+        "reviewed": "Conditions and method verified by specialist",
+        "yes": "Yes",
+        "no": "No",
+        "oneSide": "Simple slab: drying to one side",
+        "twoSides": "Simple slab: drying to both sides",
+        "depthHint": "Indicative depth (verify construction and instructions)",
+        "timeWarning": "Check preparation and stabilization times",
+        "deviceMass": "Device concrete moisture-content scale (not RH)",
+        "repeatSetup": "Repeat with same instrument setup",
+        "searchPoint": "Search by point number or location",
+        "noPoints": "No matching points",
+        "carbide": "Calcium carbide method (CM)",
+        "cmPct": "CM-%",
+        "hood": "Sealed RH hood",
+        "sampleMass": "Sample mass (g)",
+        "pressure": "Manometer reading (bar)",
+        "sampleRange": "Sampling range / cross-section",
+        "heating": "Underfloor heating / status",
+        "coveringType": "Intended floor covering",
+        "testMinutes": "Test duration (min)",
+        "requiredWait": "Required equilibration (min), from protocol",
+        "protocol": "Method / instrument instruction and revision",
+        "seal": "Airtight seal verified",
+        "screedThickness": "Screed thickness at point (mm)",
+        "gravimetric": "Gravimetric oven/balance method",
+        "dryMassPct": "Moisture (% of dry mass)",
+        "wetMass": "Wet sample mass (g)",
+        "dryMass": "Dry sample mass (g)",
+        "ovenTemp": "Drying temperature (°C)",
+        "dryEnd": "Drying end criterion confirmed",
+        "rbkConcrete": "RBK concrete RH record",
+        "rbkScreed": "RBK screed sample RH record",
+        "rbkFinal": "RBK final value (% RH, includes uncertainty)",
+        "rbkRaw": "Observed RH (%)",
+        "rbkCalibrated": "Calibrated RH (%)",
+        "rbkTempCorrection": "Temperature correction to 20 °C (percentage points)",
+        "rbkCapacityCorrection": "Sensor moisture-capacity correction (percentage points)",
+        "rbkEvidence": "External RBK protocol / calculation reference and deviations",
+        "rbkNotice": "Supplementary RBK record only. Use the official signed protocol and externally determined corrections and uncertainty. This report does not establish RBK authorization or compliance."
+    ]
+    static let wetLabels: [String: String] = [
+        "clientPhone": "Customer phone", "clientEmail": "Customer email",
+        "installerName": "Installer", "installerCertificateNumber": "Installer certificate",
+        "installerPhone": "Installer phone", "installerEmail": "Installer email",
+        "workStartDate": "Work started", "workEndDate": "Work completed",
+        "wallSubstrate": "Wall substrate", "floorSubstrate": "Floor substrate",
+        "roomTemperatureC": "Room temperature (°C)", "relativeHumidityPercent": "Air RH (%)",
+        "substrateMoisturePercent": "Substrate moisture (%)", "floorHeating": "Underfloor heating",
+        "thresholdOrDrainLiftMm": "Threshold / drain lift (mm)", "floorSlopes": "Floor slopes",
+        "wallAreaM2": "Wall area (m²)", "floorAreaM2": "Floor area (m²)",
+        "wallRequiredWaterproofingConsumptionPerM2": "Required wall consumption per m²",
+        "floorRequiredWaterproofingConsumptionPerM2": "Required floor consumption per m²",
+        "wallWaterproofingConsumptionLitres": "Wall consumption (l)", "floorWaterproofingConsumptionLitres": "Floor consumption (l)",
+        "wallDryFilmThicknessMm": "Wall dry film thickness (mm)", "floorDryFilmThicknessMm": "Floor dry film thickness (mm)",
+        "wallRequiredMinimumThicknessMm": "Required wall minimum thickness (mm)", "floorRequiredMinimumThicknessMm": "Required floor minimum thickness (mm)",
+        "inspectionResult": "Inspector's finding", "inspectionDate": "Inspection date",
+        "inspectorCertificateNumber": "Inspector certificate", "inspectorPhone": "Inspector phone", "inspectorEmail": "Inspector email",
+        "additionalNotes": "Additional notes"
+    ]
+
+    static let attachmentFields: Set<String> = ["signature", "before", "after", "photos"]
+    static func label(_ key: String, kind: ProReportKind) -> String {
+        switch kind {
+        case .firestop: return fireLabels[key] ?? key
+        case .moisture: return moistureLabels[key] ?? key
+        case .waterproofing: return wetLabels[key] ?? key
+        default: return key
+        }
+    }
+
+    static let moistureMethods = ["surface", "borehole", "sample", "pin", "monitor", "carbide", "hood", "gravimetric", "rbkConcrete", "rbkScreed"]
+    static func units(for method: String) -> [String] {
+        switch method {
+        case "surface": return ["index", "deviceMass"]
+        case "borehole", "sample", "hood": return ["rh"]
+        case "carbide": return ["cmPct"]
+        case "gravimetric": return ["dryMassPct"]
+        case "rbkConcrete", "rbkScreed": return ["rbkFinal"]
+        case "pin": return ["mass", "wme", "index"]
+        case "monitor": return ["rh", "mass", "wme", "index"]
+        default: return []
+        }
+    }
+}

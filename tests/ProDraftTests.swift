@@ -16,7 +16,11 @@ struct ProDraftTests {
         precondition(moisture.moisturePoints[0].readings.map(\.number) == [1, 2])
         moisture.moisturePoints[0].readings[0].values["value"] = "documented value"
         moisture.moisturePoints[0].addReading()
-        precondition(moisture.moisturePoints[0].readings[2].values.isEmpty)
+        precondition(moisture.moisturePoints[0].readings[2].values["value"] == nil)
+        precondition(ProSchema.units(for: "surface") == ["index", "deviceMass"])
+        precondition(ProSchema.units(for: "borehole") == ["rh"])
+        precondition(ProSchema.units(for: "unknown").isEmpty)
+        precondition(ProSchema.fireEntry.contains("etaDetail") && ProSchema.moistureReading.contains("uncertainty"))
         let decoded = try JSONDecoder().decode(ProDraft.self, from: JSONEncoder().encode(moisture))
         precondition(decoded == moisture)
         var archive = ProArchive()
