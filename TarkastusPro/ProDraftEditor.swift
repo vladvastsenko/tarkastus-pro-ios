@@ -2,6 +2,7 @@ import SwiftUI
 import PDFKit
 
 struct ProDraftEditor: View {
+    @AppStorage("appLanguage") private var language = "en"
     @EnvironmentObject private var store: ProStore
     @Environment(\.dismiss) private var dismiss
     @State var draft: ProDraft
@@ -29,7 +30,7 @@ struct ProDraftEditor: View {
             case .firestop:
                 Section("Firestop project") {
                     ProFieldList(keys: ProSchema.fireProject.filter { !["customer","site","inspector","notes","signature"].contains($0) }, kind: .firestop, values: $draft.projectFields)
-                    Text(ProSchema.label("warning", kind: .firestop)).font(.footnote).foregroundStyle(.secondary)
+                    Text(ProTechnicalLanguage.label("warning", kind: .firestop, language: language)).font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Firestop entries") {
                     ForEach($draft.fireEntries) { $entry in
@@ -42,7 +43,7 @@ struct ProDraftEditor: View {
             case .moisture:
                 Section("Measurement project") {
                     ProFieldList(keys: ProSchema.moistureProject.filter { !["customer","site","inspector","signature"].contains($0) }, kind: .moisture, values: $draft.projectFields)
-                    Text(ProSchema.label("warning", kind: .moisture)).font(.footnote).foregroundStyle(.secondary)
+                    Text(ProTechnicalLanguage.label("warning", kind: .moisture, language: language)).font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Measurement points") {
                     ForEach($draft.moisturePoints) { $point in
@@ -100,23 +101,25 @@ struct ProDraftEditor: View {
 }
 
 struct ProFieldList: View {
+    @AppStorage("appLanguage") private var language = "en"
     let keys: [String]
     let kind: ProReportKind
     @Binding var values: [String: String]
     var body: some View {
         ForEach(keys.filter { !ProSchema.attachmentFields.contains($0) }, id: \.self) { key in
             VStack(alignment: .leading, spacing: 4) {
-                Text(ProSchema.label(key, kind: kind)).font(.caption).foregroundStyle(.secondary)
-                TextField(ProSchema.label(key, kind: kind), text: Binding(
+                Text(ProTechnicalLanguage.label(key, kind: kind, language: language)).font(.caption).foregroundStyle(.secondary)
+                TextField(ProTechnicalLanguage.label(key, kind: kind, language: language), text: Binding(
                     get: { values[key] ?? "" }, set: { values[key] = $0 }
                 ), axis: .vertical)
-                .accessibilityLabel(ProSchema.label(key, kind: kind))
+                .accessibilityLabel(ProTechnicalLanguage.label(key, kind: kind, language: language))
             }
         }
     }
 }
 
 struct ProFireEntryEditor: View {
+    @AppStorage("appLanguage") private var language = "en"
     @Binding var entry: ProEvidenceEntry
     let site: String
     let inspector: String
@@ -146,14 +149,14 @@ struct ProFireEntryEditor: View {
             Section("Preliminary evidence checks") {
                 let issues = ProFireEvidence.issues(entry, site: site, inspector: inspector)
                 ForEach(issues, id: \.self) { issue in
-                    Text(ProSchema.label(issue, kind: .firestop)).foregroundStyle(.secondary)
+                    Text(ProTechnicalLanguage.label(issue, kind: .firestop, language: language)).foregroundStyle(.secondary)
                 }
                 if issues.isEmpty { Text("No missing fields in the preliminary check. This is not approval.") }
             }
             Section("Inspection status") {
                 Text("Draft only — acceptance is disabled until technical evidence validation and attachment support are complete.")
                     .font(.footnote)
-                Text(ProSchema.label("pending", kind: .firestop))
+                Text(ProTechnicalLanguage.label("pending", kind: .firestop, language: language))
             }
         }
         .navigationTitle("Firestop \(entry.number)")
@@ -185,6 +188,7 @@ struct ProPointEditor: View {
 }
 
 struct ProReadingEditor: View {
+    @AppStorage("appLanguage") private var language = "en"
     @Binding var reading: ProEvidenceEntry
     private var method: String { reading.values["method"] ?? "surface" }
     private var unit: String { reading.values["unit"] ?? "index" }
@@ -196,10 +200,10 @@ struct ProReadingEditor: View {
                     reading.values["method"] = value
                     reading.values["unit"] = ProSchema.units(for: value).first ?? ""
                 })) {
-                    ForEach(ProSchema.moistureMethods, id: \.self) { Text(ProSchema.label($0, kind: .moisture)).tag($0) }
+                    ForEach(ProSchema.moistureMethods, id: \.self) { Text(ProTechnicalLanguage.label($0, kind: .moisture, language: language)).tag($0) }
                 }.disabled(hasEvidence)
                 Picker("Unit", selection: Binding(get: { unit }, set: { reading.values["unit"] = $0 })) {
-                    ForEach(ProSchema.units(for: method), id: \.self) { Text(ProSchema.label($0, kind: .moisture)).tag($0) }
+                    ForEach(ProSchema.units(for: method), id: \.self) { Text(ProTechnicalLanguage.label($0, kind: .moisture, language: language)).tag($0) }
                 }.disabled(hasEvidence)
                 if hasEvidence { Text("Add a new reading to change the method or unit.").font(.footnote) }
             }
@@ -210,7 +214,7 @@ struct ProReadingEditor: View {
                 ProEvidenceEditor(files: $reading.evidenceFiles, kinds: [.photo])
             }
             Section {
-                Text(ProSchema.label("warning", kind: .moisture)).font(.footnote)
+                Text(ProTechnicalLanguage.label("warning", kind: .moisture, language: language)).font(.footnote)
                 Text("No automatic limit comparison or suitability decision is enabled.").font(.footnote)
             }
         }

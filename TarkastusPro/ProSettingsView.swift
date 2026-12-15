@@ -6,6 +6,7 @@ struct ProSettingsView: View {
     @State var preferences: ProPreferences
     var body: some View {
         Form {
+            Section("Language") { ProLanguageSettingsPicker() }
             Section("Personal information") {
                 TextField("First name", text: $preferences.profile.firstName)
                 TextField("Last name", text: $preferences.profile.lastName)

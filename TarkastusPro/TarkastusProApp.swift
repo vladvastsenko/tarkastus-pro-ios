@@ -47,6 +47,7 @@ struct TarkastusProApp: App {
     @StateObject private var store = ProStore()
     var body: some Scene {
         WindowGroup {
+            ProLanguageGate(personalName: store.preferences.profile.firstName) {
             NavigationStack {
                 List {
                     Section {
@@ -85,6 +86,7 @@ struct TarkastusProApp: App {
                 .alert("Archive error", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
                     Button("OK") { store.error = nil }
                 } message: { Text(store.error ?? "") }
+            }
             }
         }
     }
