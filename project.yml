@@ -1,0 +1,17 @@
+name: TarkastusPro
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  TarkastusPro:
+    type: application
+    platform: iOS
+    sources: [TarkastusPro]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fi.vladi.tarkastuspro
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tarkastus Pro
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"

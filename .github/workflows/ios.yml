@@ -1,0 +1,24 @@
+name: Pro iOS checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pro-ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test draft models and archive
+        run: |
+          swiftc TarkastusPro/Models/ProDraft.swift TarkastusPro/Storage/ProArchive.swift tests/ProDraftTests.swift -o "$RUNNER_TEMP/pro-tests"
+          "$RUNNER_TEMP/pro-tests"
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - run: xcodebuild -project TarkastusPro.xcodeproj -scheme TarkastusPro -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build build
