@@ -115,6 +115,54 @@ enum ProDraftPDF {
             add(" ")
         }
         let framesetter = CTFramesetterCreateWithAttributedString(text as CFAttributedString)
+        func countPages() throws -> Int {
+            let framePath = CGPath(rect: CGRect(x: content.minX, y: page.height - content.maxY,
+                                               width: content.width, height: content.height), transform: nil)
+            var offset = 0
+            var total = 0
+            while offset < text.length {
+                let frame = CTFramesetterCreateFrame(framesetter, CFRange(location: offset, length: 0), framePath, nil)
+                let length = CTFrameGetVisibleStringRange(frame).length
+                guard length > 0 else { throw CocoaError(.fileWriteUnknown) }
+                offset += length
+                total += 1
+                guard total <= 200 else { throw CocoaError(.fileWriteOutOfSpace) }
+            }
+            for group in groups {
+                var photos = 0
+                func flush() {
+                    total += ProPDFOptions.pageCount(forPhotos: photos, capacity: options.capacity)
+                    photos = 0
+                }
+                for item in group.files {
+                    switch item.kind {
+                    case .plan:
+                        flush()
+                        let bytes = try ProAttachmentStore.read(item)
+                        guard let plan = PDFDocument(data: bytes), !plan.isLocked, plan.pageCount > 0 else {
+                            throw CocoaError(.fileReadCorruptFile)
+                        }
+                        total += plan.pageCount
+                    case .signature:
+                        flush()
+                        total += 1
+                    default:
+                        photos += 1
+                    }
+                    guard total <= 200 else { throw CocoaError(.fileWriteOutOfSpace) }
+                }
+                flush()
+                guard total <= 200 else { throw CocoaError(.fileWriteOutOfSpace) }
+            }
+            if finalizedRecord {
+                for record in reports where ProReviewPolicy.current(record) {
+                    if (record.evidenceFiles ?? []).contains(where: { $0.kind == .signature }) { total += 1 }
+                }
+            }
+            guard (1...200).contains(total) else { throw CocoaError(.fileWriteOutOfSpace) }
+            return total
+        }
+        let totalPages = try countPages()
         let renderer = UIGraphicsPDFRenderer(bounds: page)
         var failure: Error?
         var number = 0
@@ -138,7 +186,7 @@ enum ProDraftPDF {
                     } catch { failure = error; return false }
                 }
                 if options.showFooter { (profile.footer as NSString).draw(in: CGRect(x: 36, y: page.height - 65, width: page.width - 72, height: 30), withAttributes: [.font: body]) }
-                if options.showPageNumbers { (("Tarkastus Pro · " + String(number)) as NSString).draw(at: CGPoint(x: 36, y: page.height - 30), withAttributes: style) }
+                if options.showPageNumbers { ((ProPDFOptions.pageLabel(number, total: totalPages)) as NSString).draw(at: CGPoint(x: 36, y: page.height - 30), withAttributes: style) }
                 return true
             }
             var offset = 0
@@ -237,6 +285,9 @@ enum ProDraftPDF {
         }
         if let failure { throw failure }
         guard !data.isEmpty, data.count <= 64 * 1024 * 1024 else { throw CocoaError(.fileWriteOutOfSpace) }
+        guard number == totalPages, let pdf = PDFDocument(data: data), pdf.pageCount == totalPages else {
+            throw CocoaError(.fileWriteUnknown)
+        }
         return data
     }
 }

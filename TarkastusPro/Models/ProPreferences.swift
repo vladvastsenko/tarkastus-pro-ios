@@ -67,6 +67,11 @@ struct ProPDFOptions: Codable, Equatable {
     var columns: Int { Self.grid(photosPerPage).columns }
     var rows: Int { Self.grid(photosPerPage).rows }
     var capacity: Int { columns * rows }
+    static func pageCount(forPhotos count: Int, capacity: Int) -> Int {
+        guard count > 0, capacity > 0 else { return 0 }
+        return (count - 1) / capacity + 1
+    }
+    static func pageLabel(_ page: Int, total: Int) -> String { "\(page)/\(total)" }
     static func qualityTitle(_ language: String) -> String {
         let languages = ["en","fi","sv","nb","da","et","lv","lt","ru","de","fr","es","it","pl","nl","pt","cs","sk","hu","ro","bg","hr","sl","el","uk"]
         let titles = ["Photo quality","Kuvien laatu","Bildkvalitet","Bildekvalitet","Billedkvalitet","Fotode kvaliteet","Foto kvalitāte","Nuotraukų kokybė","Качество фотографий","Fotoqualität","Qualité des photos","Calidad de las fotos","Qualità foto","Jakość zdjęć","Fotokwaliteit","Qualidade das fotografias","Kvalita fotografií","Kvalita fotografií","Fényképminőség","Calitatea fotografiilor","Качество на снимките","Kvaliteta fotografija","Kakovost fotografij","Ποιότητα φωτογραφιών","Якість фотографій"]

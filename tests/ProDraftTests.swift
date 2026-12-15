@@ -57,6 +57,11 @@ struct ProDraftTests {
         do { _ = try ProAttachmentStore.read(photo, directory: evidenceDir); fatalError("Truncated attachment accepted") } catch {}
         var options = ProPDFOptions()
         precondition(options.capacity == 9)
+        precondition(ProPDFOptions.pageCount(forPhotos: 0, capacity: 9) == 0)
+        precondition(ProPDFOptions.pageCount(forPhotos: 9, capacity: 9) == 1)
+        precondition(ProPDFOptions.pageCount(forPhotos: 10, capacity: 9) == 2)
+        precondition(ProPDFOptions.pageCount(forPhotos: 25, capacity: 12) == 3)
+        precondition(ProPDFOptions.pageLabel(2, total: 5) == "2/5")
         for count in ProPDFOptions.photoCounts {
             let grid = ProPDFOptions.grid(count)
             precondition(grid.columns * grid.rows == count)
