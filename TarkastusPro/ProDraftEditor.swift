@@ -44,7 +44,7 @@ struct ProDraftEditor: View {
                 }
                 Section("Firestop entries") {
                     ForEach($draft.fireEntries) { $entry in
-                        NavigationLink("Firestop \(entry.number)") {
+                        NavigationLink(ProL10n.text("Firestop") + " " + String(entry.number)) {
                             ProFireEntryEditor(entry: $entry, site: draft.site, inspector: draft.inspector)
                         }
                     }
@@ -57,7 +57,7 @@ struct ProDraftEditor: View {
                 }
                 Section("Measurement points") {
                     ForEach($draft.moisturePoints) { $point in
-                        NavigationLink("Point \(point.number)") { ProPointEditor(point: $point) }
+                        NavigationLink(ProL10n.text("Point") + " " + String(point.number)) { ProPointEditor(point: $point) }
                     }
                     Button("Add point") { draft.addMoisturePoint() }
                 }
@@ -69,7 +69,7 @@ struct ProDraftEditor: View {
                 Section("Source drafts") {
                     Text("Local draft references only. The final document is not generated yet.").font(.footnote)
                     ForEach(store.archive.drafts.filter { $0.id != draft.id && $0.kind != .finalReport }) { source in
-                        Toggle(source.kind.title + " · " + source.site, isOn: Binding(
+                        Toggle(ProL10n.title(source.kind) + " · " + source.site, isOn: Binding(
                             get: { draft.sourceReportIDs.contains(source.id) },
                             set: { selected in
                                 draft.sourceReportIDs.removeAll { $0 == source.id }
@@ -129,7 +129,7 @@ struct ProDraftEditor: View {
                     .toolbar { Button("Close") { draftPreview = nil } }
             }
         }
-        .navigationTitle(draft.kind.title)
+        .navigationTitle(ProL10n.title(draft.kind))
         .toolbar { Button("Save draft") { if store.save(draft) { dismiss() } }.disabled(!store.available) }
     }
 }
@@ -193,7 +193,7 @@ struct ProFireEntryEditor: View {
                 Text(ProTechnicalLanguage.label("pending", kind: .firestop, language: language))
             }
         }
-        .navigationTitle("Firestop \(entry.number)")
+        .navigationTitle(ProL10n.text("Firestop") + " " + String(entry.number))
     }
     private func productBinding(_ key: String) -> Binding<String> {
         Binding(get: { entry.values[key] ?? "" }, set: { ProFireEvidence.updateProduct(&entry, key: key, value: $0) })
@@ -212,12 +212,12 @@ struct ProPointEditor: View {
             }
             Section("Readings") {
                 ForEach($point.readings) { $reading in
-                    NavigationLink("Reading \(reading.number)") { ProReadingEditor(reading: $reading) }
+                    NavigationLink(ProL10n.text("Reading") + " " + String(reading.number)) { ProReadingEditor(reading: $reading) }
                 }
                 Button("Add repeat measurement") { point.addReading() }
             }
         }
-        .navigationTitle("Point \(point.number)")
+        .navigationTitle(ProL10n.text("Point") + " " + String(point.number))
     }
 }
 
@@ -290,7 +290,7 @@ struct ProReadingEditor: View {
                 Text("No automatic limit comparison or suitability decision is enabled.").font(.footnote)
             }
         }
-        .navigationTitle("Reading \(reading.number)")
+        .navigationTitle(ProL10n.text("Reading") + " " + String(reading.number))
     }
     private var hasEvidence: Bool {
         !(reading.evidenceFiles ?? []).isEmpty || reading.values.contains { key, value in !["method","unit"].contains(key) && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

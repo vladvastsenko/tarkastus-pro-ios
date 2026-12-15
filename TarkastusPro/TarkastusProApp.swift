@@ -68,7 +68,7 @@ struct TarkastusProApp: App {
                     }
                     Section("New report") {
                         ForEach(ProReportKind.allCases) { kind in
-                            NavigationLink(kind.title) { ProDraftEditor(draft: store.newDraft(kind)) }
+                            NavigationLink(ProL10n.title(kind)) { ProDraftEditor(draft: store.newDraft(kind)) }
                         }
                     }.disabled(!store.available)
                     Section {
@@ -86,7 +86,7 @@ struct TarkastusProApp: App {
                                 ProDraftEditor(draft: draft)
                             } label: {
                                 VStack(alignment: .leading) {
-                                    Text(draft.kind.title)
+                                    Text(ProL10n.title(draft.kind))
                                     Text(draft.site.isEmpty ? "Untitled site" : draft.site).font(.caption)
                                 }
                             }

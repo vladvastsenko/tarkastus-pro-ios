@@ -13,7 +13,7 @@ enum ProTechnicalLanguage {
         switch kind {
         case .firestop: return fire[language]?[key] ?? ProSchema.label(key, kind: kind)
         case .moisture: return moisture[language]?[key] ?? ProSchema.label(key, kind: kind)
-        default: return ProSchema.label(key, kind: kind)
+        default: return ProL10n.text(ProSchema.label(key, kind: kind), language: language)
         }
     }
 }

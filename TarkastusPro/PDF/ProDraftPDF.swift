@@ -17,7 +17,7 @@ enum ProDraftPDF {
         func label(_ key: String, kind: ProReportKind) -> String { ProTechnicalLanguage.label(key, kind: kind, language: language) }
         func reportTitle(_ kind: ProReportKind) -> String {
             if kind == .firestop || kind == .moisture { return label("title", kind: kind) }
-            return kind.title
+            return ProL10n.title(kind, language: language)
         }
         let options = draft.pdfOptions ?? ProPDFOptions()
         let profile = draft.profileSnapshot ?? ProProfile()
@@ -61,13 +61,13 @@ enum ProDraftPDF {
             let reportOptions = r.pdfOptions ?? ProPDFOptions()
             for key in ProProfile.fields where reportOptions.visibleFields.contains(key) {
                 let value = reportProfile.value(key)
-                if !value.isEmpty { add(ProProfile.label(key) + ": " + value) }
+                if !value.isEmpty { add(ProL10n.text(ProProfile.label(key), language: language) + ": " + value) }
             }
             // Do not render a profile signature in a review-only draft.
-            add("Customer: " + r.customer)
-            add("Site: " + r.site)
-            add("Inspector: " + r.inspector)
-            add("Notes: " + r.notes)
+            add(ProL10n.text("Customer", language: language) + ": " + r.customer)
+            add(ProL10n.text("Site", language: language) + ": " + r.site)
+            add(ProL10n.text("Inspector", language: language) + ": " + r.inspector)
+            add(ProL10n.text("Notes", language: language) + ": " + r.notes)
             fields(r.projectFields, kind: r.kind)
             for m in r.materials ?? [] {
                 add("Material: " + (ProCatalog.categories.first(where: { $0.0 == m.category })?.1 ?? m.category), bold: true)
@@ -79,7 +79,7 @@ enum ProDraftPDF {
                 fields(entry.values, kind: .firestop)
                 let issues = ProFireEvidence.issues(entry, site: r.site, inspector: r.inspector)
                 for issue in issues { add("Check: " + label(issue, kind: .firestop)) }
-                evidence(entry.evidenceFiles, title: r.site + " · Firestop " + String(entry.number))
+                evidence(entry.evidenceFiles, title: r.site + " · " + label("entry", kind: .firestop) + " F" + String(entry.number))
             }
             for point in r.moisturePoints {
                 let name = label("point", kind: .moisture) + " M" + String(point.number)
@@ -169,7 +169,7 @@ enum ProDraftPDF {
                     guard failure == nil else { return }
                     do {
                         let bytes = try ProAttachmentStore.read(item)
-                        let caption = [group.title, item.kind.title, item.caption].filter { !$0.isEmpty }.joined(separator: " · ")
+                        let caption = [group.title, ProL10n.text(item.kind.title, language: language), item.caption].filter { !$0.isEmpty }.joined(separator: " · ")
                         if item.kind == .plan {
                             flushPhotos()
                             guard let plan = PDFDocument(data: bytes), !plan.isLocked, plan.pageCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
