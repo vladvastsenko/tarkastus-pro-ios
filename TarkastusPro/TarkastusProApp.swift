@@ -42,6 +42,7 @@ final class ProStore: ObservableObject {
         var next = archive
         var updated = draft
         updated.modifiedAt = Date()
+        if updated.review != nil && !ProReviewPolicy.current(updated) { updated.review = nil }
         next.upsert(updated)
         do { try ProLocalState(version: 1, archive: next, preferences: preferences).save(); archive = next; return true }
         catch { self.error = error.localizedDescription; return false }

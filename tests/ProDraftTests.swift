@@ -179,6 +179,29 @@ struct ProDraftTests {
         precondition(first.lastPathComponent == "Report_Site A.pdf" && second.lastPathComponent == "Report_Site A_2.pdf")
         let originalPDF = try Data(contentsOf: first)
         precondition(originalPDF == Data("%PDF-test-one".utf8))
-        print("Pro calculation, restore and final free-form export tests passed")
+        var reviewDraft = ProDraft(kind: .firestop)
+        reviewDraft.site = "Test site"
+        reviewDraft.inspector = "Test inspector"
+        reviewDraft.pdfOptions = ProPDFOptions()
+        reviewDraft.pdfOptions?.visibleFields = ["email", "firstName", "lastName"]
+        reviewDraft.review = try ProReviewPolicy.confirm(reviewDraft, root: evidenceDir)
+        precondition(ProReviewPolicy.current(reviewDraft, root: evidenceDir))
+        reviewDraft.modifiedAt = Date()
+        precondition(ProReviewPolicy.current(reviewDraft, root: evidenceDir))
+        let encodedReview = try JSONEncoder().encode(reviewDraft)
+        let roundTripReview = try JSONDecoder().decode(ProDraft.self, from: encodedReview)
+        precondition(ProReviewPolicy.current(roundTripReview, root: evidenceDir))
+        reviewDraft.notes = "Changed evidence"
+        precondition(!ProReviewPolicy.current(reviewDraft, root: evidenceDir))
+        var evidenceReview = ProDraft(kind: .freeform)
+        evidenceReview.site = "Test site"
+        evidenceReview.inspector = "Test inspector"
+        let reviewFile = try ProAttachmentStore.write(Data([1, 2]), kind: .photo, directory: photoRoot)
+        evidenceReview.evidenceFiles = [reviewFile]
+        evidenceReview.review = try ProReviewPolicy.confirm(evidenceReview, root: photoRoot)
+        precondition(ProReviewPolicy.current(evidenceReview, root: photoRoot))
+        try Data([2, 1]).write(to: photoRoot.appendingPathComponent(reviewFile.fileName))
+        precondition(!ProReviewPolicy.current(evidenceReview, root: photoRoot))
+        print("Pro calculations, restore, export and review invalidation tests passed")
     }
 }

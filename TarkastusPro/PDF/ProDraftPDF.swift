@@ -64,7 +64,15 @@ enum ProDraftPDF {
                 let value = reportProfile.value(key)
                 if !value.isEmpty { add(ProL10n.text(ProProfile.label(key), language: language) + ": " + value) }
             }
-            // Do not render a profile signature in a review-only draft.
+            // A review is not an approval and is only displayed on finished free-form documents.
+            if finalizedFreeform, let review = r.review, ProReviewPolicy.current(r) {
+                add("Reviewed by: " + review.inspector)
+                let format = DateFormatter()
+                format.locale = Locale(identifier: language)
+                format.dateStyle = .medium
+                format.timeStyle = .short
+                add(format.string(from: review.date))
+            }
             add(ProL10n.text("Customer", language: language) + ": " + r.customer)
             add(ProL10n.text("Site", language: language) + ": " + r.site)
             add(ProL10n.text("Inspector", language: language) + ": " + r.inspector)

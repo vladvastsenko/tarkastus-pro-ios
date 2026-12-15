@@ -17,6 +17,7 @@ struct ProDraftEditor: View {
     @State private var exportName = ""
     @State private var exportNotice: String?
     @State private var confirmFinalExport = false
+    @State private var confirmReview = false
     @State private var finalURL: URL?
 
     var body: some View {
@@ -112,6 +113,21 @@ struct ProDraftEditor: View {
                 if let exportNotice { Text(exportNotice).font(.footnote) }
                 if let previewError { Text(previewError).foregroundStyle(.red).font(.footnote) }
             }
+            if draft.kind != .finalReport {
+                Section("Inspector review") {
+                    Text("Review records your confirmation of this exact version. It does not certify compliance.")
+                        .font(.footnote)
+                    if let review = draft.review, ProReviewPolicy.current(draft) {
+                        Label(review.inspector, systemImage: "checkmark.circle")
+                        Text(review.date, style: .date)
+                        Button("Remove review", role: .destructive) { draft.review = nil }
+                    } else {
+                        if draft.review != nil { Text("Report changed — review must be renewed.").foregroundStyle(.secondary) }
+                        Button("Confirm review") { confirmReview = true }
+                            .disabled(draft.inspector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.site.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+            }
             if draft.kind == .freeform {
                 Section("Finished PDF") {
                     Text("Save a finished free-form document, not a technical approval. Signatures are not included yet.").font(.footnote)
@@ -128,6 +144,13 @@ struct ProDraftEditor: View {
                 }
             }
         }
+        .confirmationDialog("Confirm review of this version?", isPresented: $confirmReview, titleVisibility: .visible) {
+            Button("Confirm review") {
+                do { draft.review = try ProReviewPolicy.confirm(draft) }
+                catch { previewError = error.localizedDescription }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("You are confirming your review of the recorded content, not an automatic technical approval. Any change to the report or its files invalidates this confirmation.") }
         .confirmationDialog("Save finished free-form PDF?", isPresented: $confirmFinalExport, titleVisibility: .visible) {
             Button("Save PDF") { finalize() }
             Button("Cancel", role: .cancel) {}
@@ -145,6 +168,10 @@ struct ProDraftEditor: View {
                     .navigationTitle("Draft PDF")
                     .toolbar { Button("Close") { draftPreview = nil } }
             }
+        }
+        .onChange(of: draft) { value in
+            if value.review != nil && !ProReviewPolicy.current(value) { draft.review = nil }
+            finalURL = nil
         }
         .navigationTitle(ProL10n.title(draft.kind))
         .toolbar { Button("Save draft") { if store.save(draft) { dismiss() } }.disabled(!store.available) }
