@@ -69,6 +69,10 @@ struct ProDraftEditor: View {
                 }
             }
             Section("Draft PDF") {
+                NavigationLink("PDF layout") {
+                    Form { ProPDFOptionsForm(options: Binding(get: { draft.pdfOptions ?? ProPDFOptions() }, set: { draft.pdfOptions = $0 })) }
+                        .navigationTitle("PDF layout")
+                }
                 Button("Preview draft PDF") {
                     do {
                         let data = try ProDraftPDF.render(draft, sources: store.archive.drafts)

@@ -9,6 +9,7 @@ targets:
     sources: [TarkastusPro]
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: fi.vladi.tarkastuspro
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Tarkastus Pro

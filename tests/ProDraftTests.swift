@@ -55,6 +55,20 @@ struct ProDraftTests {
         precondition(stored == bytes)
         try Data([1]).write(to: evidenceDir.appendingPathComponent(photo.fileName))
         do { _ = try ProAttachmentStore.read(photo, directory: evidenceDir); fatalError("Truncated attachment accepted") } catch {}
-        print("Pro draft, archive, catalogue, evidence and attachment tests passed")
+        var options = ProPDFOptions()
+        precondition(options.capacity == 9)
+        options.photosPerPage = 4
+        options.paper = "A3"
+        precondition(options.capacity == 4 && options.isA3)
+        options.visibleFields.insert("email")
+        let restored = try JSONDecoder().decode(ProPDFOptions.self, from: JSONEncoder().encode(options))
+        precondition(restored == options)
+        var profile = ProProfile()
+        profile.firstName = "Test"
+        var snap = ProDraft(kind: .waterproofing)
+        snap.profileSnapshot = profile
+        profile.firstName = "Changed"
+        precondition(snap.profileSnapshot?.firstName == "Test")
+        print("Pro draft, archive, catalogue, evidence, attachment and layout tests passed")
     }
 }

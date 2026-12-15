@@ -47,6 +47,8 @@ struct ProDraft: Codable, Identifiable, Equatable {
     var inspector = ""
     var notes = ""
     var pdfLanguage = "en"
+    var pdfOptions: ProPDFOptions? = nil
+    var profileSnapshot: ProProfile? = nil
     var projectFields: [String: String] = [:]
     var materials: [ProMaterialEntry]? = nil
     var fireEntries: [ProEvidenceEntry] = []

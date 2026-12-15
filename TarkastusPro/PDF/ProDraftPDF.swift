@@ -11,8 +11,10 @@ enum ProDraftPDF {
         let files: [ProAttachment]
     }
     static func render(_ draft: ProDraft, sources: [ProDraft]) throws -> Data {
-        let page = CGRect(x: 0, y: 0, width: 595, height: 842)
-        let content = CGRect(x: 36, y: 58, width: 523, height: 730)
+        let options = draft.pdfOptions ?? ProPDFOptions()
+        let profile = draft.profileSnapshot ?? ProProfile()
+        let page = CGRect(x: 0, y: 0, width: options.isA3 ? 842 : 595, height: options.isA3 ? 1191 : 842)
+        let content = CGRect(x: 36, y: 100, width: page.width - 72, height: page.height - 172)
         var reports = [draft]
         if draft.kind == .finalReport {
             for id in draft.sourceReportIDs {
@@ -45,6 +47,13 @@ enum ProDraftPDF {
         }
         for r in reports {
             add(r.kind.title, bold: true)
+            let reportProfile = r.profileSnapshot ?? ProProfile()
+            let reportOptions = r.pdfOptions ?? ProPDFOptions()
+            for key in ProProfile.fields where reportOptions.visibleFields.contains(key) {
+                let value = reportProfile.value(key)
+                if !value.isEmpty { add(ProProfile.label(key) + ": " + value) }
+            }
+            if reportOptions.showSignature, let signature = reportProfile.signature { evidence([signature], title: "Profile signature · " + r.site) }
             add("Customer: " + r.customer)
             add("Site: " + r.site)
             add("Inspector: " + r.inspector)
@@ -87,7 +96,16 @@ enum ProDraftPDF {
                 number += 1
                 let style: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 12), .foregroundColor: UIColor.darkGray]
                 ("DRAFT — NOT AN APPROVED REPORT" as NSString).draw(at: CGPoint(x: 36, y: 25), withAttributes: style)
-                (("Tarkastus Pro · " + String(number)) as NSString).draw(at: CGPoint(x: 36, y: 810), withAttributes: style)
+                if options.showHeader { (profile.header as NSString).draw(in: CGRect(x: 36, y: 51, width: page.width - 160, height: 32), withAttributes: [.font: body]) }
+                if options.showLogo, let logo = profile.logo {
+                    do {
+                        guard let image = UIImage(data: try ProAttachmentStore.read(logo)), image.size.width > 0, image.size.height > 0 else { throw CocoaError(.fileReadCorruptFile) }
+                        let factor = min(80 / image.size.width, 48 / image.size.height)
+                        image.draw(in: CGRect(x: page.width - 116, y: 28, width: image.size.width * factor, height: image.size.height * factor))
+                    } catch { failure = error; return false }
+                }
+                if options.showFooter { (profile.footer as NSString).draw(in: CGRect(x: 36, y: page.height - 65, width: page.width - 72, height: 30), withAttributes: [.font: body]) }
+                if options.showPageNumbers { (("Tarkastus Pro · " + String(number)) as NSString).draw(at: CGPoint(x: 36, y: page.height - 30), withAttributes: style) }
                 return true
             }
             var offset = 0
@@ -107,20 +125,41 @@ enum ProDraftPDF {
             }
             func imagePage(_ image: UIImage, caption: String) {
                 guard failure == nil, begin() else { return }
-                (caption as NSString).draw(in: CGRect(x: 36, y: 58, width: 523, height: 65), withAttributes: [.font: body])
-                let target = CGRect(x: 36, y: 130, width: 523, height: 650)
+                (caption as NSString).draw(in: CGRect(x: 36, y: 100, width: page.width - 72, height: 65), withAttributes: [.font: body])
+                let target = CGRect(x: 36, y: 170, width: page.width - 72, height: page.height - 250)
                 guard image.size.width > 0, image.size.height > 0 else { failure = CocoaError(.fileReadCorruptFile); return }
                 let scale = min(target.width / image.size.width, target.height / image.size.height)
                 let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
                 image.draw(in: CGRect(x: target.midX - size.width / 2, y: target.midY - size.height / 2, width: size.width, height: size.height))
             }
             for group in groups {
+                var photos: [(UIImage, String)] = []
+                func flushPhotos() {
+                    guard !photos.isEmpty, failure == nil, begin() else { return }
+                    let n = options.columns
+                    let gap: CGFloat = 9
+                    let width = (content.width - CGFloat(n - 1) * gap) / CGFloat(n)
+                    let height = (content.height - CGFloat(n - 1) * gap) / CGFloat(n)
+                    for (index, photo) in photos.enumerated() {
+                        let x = content.minX + CGFloat(index % n) * (width + gap)
+                        let y = content.minY + CGFloat(index / n) * (height + gap)
+                        let area = CGRect(x: x, y: y, width: width, height: height - 46)
+                        let image = photo.0
+                        guard image.size.width > 0, image.size.height > 0 else { failure = CocoaError(.fileReadCorruptFile); return }
+                        let factor = min(area.width / image.size.width, area.height / image.size.height)
+                        let size = CGSize(width: image.size.width * factor, height: image.size.height * factor)
+                        image.draw(in: CGRect(x: area.midX - size.width / 2, y: area.midY - size.height / 2, width: size.width, height: size.height))
+                        (photo.1 as NSString).draw(in: CGRect(x: x, y: area.maxY + 2, width: width, height: 44), withAttributes: [.font: UIFont.systemFont(ofSize: 9)])
+                    }
+                    photos.removeAll()
+                }
                 for item in group.files {
                     guard failure == nil else { return }
                     do {
                         let bytes = try ProAttachmentStore.read(item)
                         let caption = [group.title, item.kind.title, item.caption].filter { !$0.isEmpty }.joined(separator: " · ")
                         if item.kind == .plan {
+                            flushPhotos()
                             guard let plan = PDFDocument(data: bytes), !plan.isLocked, plan.pageCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
                             for index in 0..<plan.pageCount {
                                 guard failure == nil else { return }
@@ -129,10 +168,17 @@ enum ProDraftPDF {
                             }
                         } else {
                             guard let image = UIImage(data: bytes) else { throw CocoaError(.fileReadCorruptFile) }
-                            imagePage(image, caption: caption)
+                            if item.kind == .signature {
+                                flushPhotos()
+                                imagePage(image, caption: caption)
+                            } else {
+                                photos.append((image, caption))
+                                if photos.count == options.capacity { flushPhotos() }
+                            }
                         }
                     } catch { failure = error; return }
                 }
+                flushPhotos()
             }
         }
         if let failure { throw failure }
