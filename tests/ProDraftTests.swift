@@ -225,6 +225,29 @@ struct ProDraftTests {
         precondition(ProFinalExport.eligible(signedFree, root: evidenceDir))
         signedFree.projectFields["Content"] = "New text"
         precondition(!ProFinalExport.eligible(signedFree, root: evidenceDir))
-        print("Pro reviewed observation export and signature gate tests passed")
+        var sourceRecord = ProDraft(kind: .freeform)
+        sourceRecord.site = "Site A"
+        sourceRecord.inspector = "Inspector"
+        sourceRecord.projectFields = ["Title": "Document", "Content": "Reviewed source"]
+        sourceRecord.review = try ProReviewPolicy.confirm(sourceRecord, root: evidenceDir)
+        var collection = ProDraft(kind: .finalReport)
+        collection.site = "Site A"
+        collection.inspector = "Inspector"
+        collection.sourceReportIDs = [sourceRecord.id]
+        collection.collectionSources = try ProCollection.select(collection, sources: [sourceRecord], root: evidenceDir)
+        collection.review = try ProReviewPolicy.confirm(collection, root: evidenceDir)
+        precondition(ProFinalExport.eligible(collection, sources: [sourceRecord], root: evidenceDir))
+        precondition(!ProFinalExport.eligible(collection, sources: [], root: evidenceDir))
+        var changedSource = sourceRecord
+        changedSource.notes = "Changed source"
+        changedSource.review = try ProReviewPolicy.confirm(changedSource, root: evidenceDir)
+        precondition(!ProFinalExport.eligible(collection, sources: [changedSource], root: evidenceDir))
+        var foreignSource = sourceRecord
+        foreignSource.site = "Site B"
+        foreignSource.review = try ProReviewPolicy.confirm(foreignSource, root: evidenceDir)
+        precondition(!ProFinalExport.eligible(collection, sources: [foreignSource], root: evidenceDir))
+        collection.sourceReportIDs.append(sourceRecord.id)
+        precondition(!ProFinalExport.eligible(collection, sources: [sourceRecord], root: evidenceDir))
+        print("Pro reviewed export, signatures and collection version tests passed")
     }
 }

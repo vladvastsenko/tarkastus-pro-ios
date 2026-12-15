@@ -13,7 +13,7 @@ enum ProDraftPDF {
         let targets: [ProPlanTarget]
     }
     static func render(_ draft: ProDraft, sources: [ProDraft], finalizedRecord: Bool = false) throws -> Data {
-        if finalizedRecord { try ProFinalExport.validate(draft) }
+        if finalizedRecord { try ProFinalExport.validate(draft, sources: sources) }
         let language = draft.pdfLanguage
         func label(_ key: String, kind: ProReportKind) -> String { ProTechnicalLanguage.label(key, kind: kind, language: language) }
         func reportTitle(_ kind: ProReportKind) -> String {
@@ -25,7 +25,9 @@ enum ProDraftPDF {
         let page = CGRect(x: 0, y: 0, width: options.isA3 ? 842 : 595, height: options.isA3 ? 1191 : 842)
         let content = CGRect(x: 36, y: 100, width: page.width - 72, height: page.height - 172)
         var reports = [draft]
-        if draft.kind == .finalReport {
+        if draft.kind == .finalReport && finalizedRecord {
+            reports += try ProCollection.resolve(draft, sources: sources)
+        } else if draft.kind == .finalReport {
             for id in draft.sourceReportIDs {
                 guard let source = sources.first(where: { $0.id == id && $0.kind != .finalReport }) else {
                     throw CocoaError(.fileReadNoSuchFile)
@@ -67,6 +69,7 @@ enum ProDraftPDF {
             // A current review binds the rendered record to its documented evidence.
             if finalizedRecord, let review = r.review, ProReviewPolicy.current(r) {
                 add("Reviewed by: " + review.inspector)
+                if draft.kind == .finalReport { add("Source ID: " + r.id.uuidString + " · SHA-256: " + review.fingerprint) }
                 let format = DateFormatter()
                 format.locale = Locale(identifier: language)
                 format.dateStyle = .medium
@@ -215,12 +218,14 @@ enum ProDraftPDF {
             }
             // Only a signature explicitly attached to the reviewed record is included.
             // Profile signatures are never inserted automatically.
-            if finalizedRecord, ProReviewPolicy.current(draft),
-               let signature = (draft.evidenceFiles ?? []).first(where: { $0.kind == .signature }) {
-                do {
-                    guard let image = UIImage(data: try ProAttachmentStore.read(signature)) else { throw CocoaError(.fileReadCorruptFile) }
-                    imagePage(image, caption: ProL10n.text("Signature", language: language) + " · " + draft.inspector + " · Handwritten image, not a certified digital signature")
-                } catch { failure = error }
+            if finalizedRecord {
+                for record in reports where ProReviewPolicy.current(record) {
+                    guard let signature = (record.evidenceFiles ?? []).first(where: { $0.kind == .signature }) else { continue }
+                    do {
+                        guard let image = UIImage(data: try ProAttachmentStore.read(signature)) else { throw CocoaError(.fileReadCorruptFile) }
+                        imagePage(image, caption: reportTitle(record.kind) + " · " + ProL10n.text("Signature", language: language) + " · " + record.inspector + " · Handwritten image, not a certified digital signature")
+                    } catch { failure = error; return }
+                }
             }
         }
         if let failure { throw failure }

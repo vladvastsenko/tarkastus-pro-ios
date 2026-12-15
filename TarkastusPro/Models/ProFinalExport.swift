@@ -6,10 +6,10 @@ enum ProFinalExport {
     private static func filled(_ s: String?) -> Bool {
         !(s ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
-    static func issues(_ draft: ProDraft, root: URL = ProAttachmentStore.directory) -> [String] {
+    static func issues(_ draft: ProDraft, sources: [ProDraft] = [], root: URL = ProAttachmentStore.directory) -> [String] {
         var issues: [String] = []
         if !filled(draft.site) { issues.append("Site") }
-        if !draft.sourceReportIDs.isEmpty { issues.append("Unexpected source reports") }
+        if draft.kind != .finalReport && !draft.sourceReportIDs.isEmpty { issues.append("Unexpected source reports") }
         switch draft.kind {
         case .freeform:
             if !filled(draft.projectFields["Title"]) { issues.append("Title") }
@@ -46,7 +46,10 @@ enum ProFinalExport {
                 }
             }
         case .finalReport:
-            issues.append("Combined report export is not enabled yet")
+            if !filled(draft.inspector) { issues.append("Inspector") }
+            if !draft.fireEntries.isEmpty || !draft.moisturePoints.isEmpty || !(draft.materials ?? []).isEmpty { issues.append("Unexpected technical records") }
+            do { _ = try ProCollection.resolve(draft, sources: sources, root: root) }
+            catch { issues.append(error.localizedDescription) }
         }
         let hasSignature = (draft.evidenceFiles ?? []).contains { $0.kind == .signature }
         if (draft.kind != .freeform || hasSignature) && !ProReviewPolicy.current(draft, root: root) {
@@ -57,16 +60,16 @@ enum ProFinalExport {
         }
         return issues
     }
-    static func eligible(_ draft: ProDraft, root: URL = ProAttachmentStore.directory) -> Bool {
-        issues(draft, root: root).isEmpty
+    static func eligible(_ draft: ProDraft, sources: [ProDraft] = [], root: URL = ProAttachmentStore.directory) -> Bool {
+        issues(draft, sources: sources, root: root).isEmpty
     }
     static func name(_ draft: ProDraft) -> String {
         let title = draft.kind == .freeform ? draft.projectFields["Title"] ?? "" : draft.kind.title
         return [title, draft.site].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }.joined(separator: "_")
     }
-    static func validate(_ draft: ProDraft) throws {
-        let missing = issues(draft)
+    static func validate(_ draft: ProDraft, sources: [ProDraft] = []) throws {
+        let missing = issues(draft, sources: sources)
         guard missing.isEmpty else {
             throw NSError(domain: "ProFinalExport", code: 1, userInfo: [NSLocalizedDescriptionKey: missing.joined(separator: "\n")])
         }

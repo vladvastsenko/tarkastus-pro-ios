@@ -73,15 +73,26 @@ struct ProDraftEditor: View {
                 }
             case .finalReport:
                 Section("Source drafts") {
-                    Text("Local draft references only. The final document is not generated yet.").font(.footnote)
+                    Text("Select reviewed documents for this exact site. Confirm source versions before reviewing the collection.").font(.footnote)
                     ForEach(store.archive.drafts.filter { $0.id != draft.id && $0.kind != .finalReport }) { source in
                         Toggle(ProL10n.title(source.kind) + " · " + source.site, isOn: Binding(
                             get: { draft.sourceReportIDs.contains(source.id) },
                             set: { selected in
                                 draft.sourceReportIDs.removeAll { $0 == source.id }
+                                draft.collectionSources = nil
+                                draft.review = nil
                                 if selected { draft.sourceReportIDs.append(source.id) }
                             }
                         ))
+                    }
+                    Button("Confirm source versions") {
+                        do {
+                            draft.collectionSources = try ProCollection.select(draft, sources: store.archive.drafts)
+                            draft.review = nil
+                        } catch { previewError = error.localizedDescription }
+                    }.disabled(draft.sourceReportIDs.isEmpty)
+                    if (try? ProCollection.resolve(draft, sources: store.archive.drafts)) != nil {
+                        Label("Source versions confirmed", systemImage: "checkmark.circle")
                     }
                 }
             }
@@ -113,8 +124,7 @@ struct ProDraftEditor: View {
                 if let exportNotice { Text(exportNotice).font(.footnote) }
                 if let previewError { Text(previewError).foregroundStyle(.red).font(.footnote) }
             }
-            if draft.kind != .finalReport {
-                Section("Inspector review") {
+            Section("Inspector review") {
                     Text("Review records your confirmation of this exact version. It does not certify compliance.")
                         .font(.footnote)
                     if let review = draft.review, ProReviewPolicy.current(draft) {
@@ -127,17 +137,14 @@ struct ProDraftEditor: View {
                             .disabled(draft.inspector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.site.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
-            }
-            if draft.kind != .finalReport {
-                Section("Finished PDF") {
+            Section("Finished PDF") {
                     Text("Save the documented observations, not an automatic technical approval. A handwritten signature is included only after review of this version.").font(.footnote)
-                    let issues = ProFinalExport.issues(draft)
+                    let issues = ProFinalExport.issues(draft, sources: store.archive.drafts)
                     ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in Text(issue).font(.caption).foregroundStyle(.secondary) }
                     Button("Save finished PDF") { confirmFinalExport = true }
                         .disabled(!store.available || !issues.isEmpty)
                     if let finalURL { ShareLink(item: finalURL) }
                 }
-            }
             Section("Report attachments") {
                 ProEvidenceEditor(files: $draft.evidenceFiles, kinds: [.photo, .plan, .signature])
                 if draft.kind == .firestop || draft.kind == .moisture {
@@ -148,7 +155,10 @@ struct ProDraftEditor: View {
         }
         .confirmationDialog("Confirm review of this version?", isPresented: $confirmReview, titleVisibility: .visible) {
             Button("Confirm review") {
-                do { draft.review = try ProReviewPolicy.confirm(draft) }
+                do {
+                    if draft.kind == .finalReport { _ = try ProCollection.resolve(draft, sources: store.archive.drafts) }
+                    draft.review = try ProReviewPolicy.confirm(draft)
+                }
                 catch { previewError = error.localizedDescription }
             }
             Button("Cancel", role: .cancel) {}
@@ -182,8 +192,8 @@ struct ProDraftEditor: View {
     private func finalize() {
         do {
             guard premium.hasPremium || network.status == .online else { throw CocoaError(.fileWriteUnknown) }
-            try ProFinalExport.validate(draft)
-            let data = try ProDraftPDF.render(draft, sources: [], finalizedRecord: true)
+            try ProFinalExport.validate(draft, sources: store.archive.drafts)
+            let data = try ProDraftPDF.render(draft, sources: store.archive.drafts, finalizedRecord: true)
             guard let pdf = PDFDocument(data: data), !pdf.isLocked, pdf.pageCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
             guard store.save(draft) else { throw CocoaError(.fileWriteUnknown) }
             let root = try ProSharedPDFArchive.directory()

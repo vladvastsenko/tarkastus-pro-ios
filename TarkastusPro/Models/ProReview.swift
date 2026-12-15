@@ -31,7 +31,7 @@ enum ProReviewPolicy {
 
     static func confirm(_ draft: ProDraft, root: URL = ProAttachmentStore.directory) throws -> ProReview {
         let name = draft.inspector.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard draft.kind != .finalReport, !name.isEmpty,
+        guard !name.isEmpty,
               !draft.site.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw CocoaError(.fileWriteUnknown)
         }
