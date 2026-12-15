@@ -5,6 +5,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      device_build:
+        description: Build unsigned device IPA
+        type: boolean
+        default: true
 permissions:
   contents: read
 concurrency:
@@ -24,3 +29,31 @@ jobs:
       - run: bash scripts/import_brand.sh
       - run: xcodegen generate
       - run: xcodebuild -project TarkastusPro.xcodeproj -scheme TarkastusPro -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build build
+      - name: Compile physical iPhone and iPad build (unsigned)
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.device_build)
+        run: xcodebuild -project TarkastusPro.xcodeproj -scheme TarkastusPro -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath device-build build
+      - name: Package unsigned IPA
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.device_build)
+        run: |
+          set -euo pipefail
+          app=device-build/Build/Products/Debug-iphoneos/TarkastusPro.app
+          test -d "$app"
+          python3 - "$app" <<'PY'
+          import pathlib, plistlib, sys
+          app = pathlib.Path(sys.argv[1])
+          info = plistlib.loads((app / "Info.plist").read_bytes())
+          assert info["CFBundleIdentifier"] == "fi.vladi.tarkastuspro"
+          assert "iPhoneOS" in info["CFBundleSupportedPlatforms"]
+          assert (app / info["CFBundleExecutable"]).is_file()
+          assert not (app / "GoogleService-Info.plist").exists()
+          PY
+          mkdir -p package/Payload dist
+          ditto "$app" package/Payload/TarkastusPro.app
+          (cd package && zip -qry ../dist/TarkastusPro-unsigned.ipa Payload)
+          unzip -tq dist/TarkastusPro-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.device_build)) && hashFiles('dist/TarkastusPro-unsigned.ipa') != ''
+        with:
+          name: TarkastusPro-unsigned
+          path: dist/TarkastusPro-unsigned.ipa
+          retention-days: 14

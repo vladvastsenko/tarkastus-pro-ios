@@ -105,6 +105,29 @@ struct ProDraftTests {
         let reread = try ProLocalState.load(root: restoreRoot)
         precondition(reread.archive.drafts == restoredState.archive.drafts)
         do { _ = try ProLocalState.restore(restoreBytes, current: restoredState, root: restoreRoot); fatalError("Existing archive overwritten") } catch {}
+        let photoRoot = directory.appendingPathComponent("restore-evidence-source")
+        let attachment = try ProAttachmentStore.write(Data([1, 2, 3, 4]), kind: .photo, directory: photoRoot)
+        var evidenceDraft = ProDraft(kind: .firestop)
+        evidenceDraft.evidenceFiles = [attachment]
+        var evidenceArchive = ProArchive()
+        evidenceArchive.upsert(evidenceDraft)
+        let evidenceBackup = try ProPrivateBackup.create(archive: evidenceArchive, preferences: ProPreferences(), root: photoRoot)
+        let freshRoot = directory.appendingPathComponent("restore-with-evidence")
+        let freshState = try ProLocalState.load(root: freshRoot)
+        let freshRestored = try ProLocalState.restore(evidenceBackup, current: freshState, root: freshRoot)
+        precondition(freshRestored.archive.drafts.first?.evidenceFiles == [attachment])
+        let evidenceBytes = try ProAttachmentStore.read(attachment, directory: freshRoot.appendingPathComponent("evidence"))
+        precondition(evidenceBytes == Data([1, 2, 3, 4]))
+        let conflictRoot = directory.appendingPathComponent("restore-conflict")
+        let conflictEvidence = conflictRoot.appendingPathComponent("evidence")
+        try FileManager.default.createDirectory(at: conflictEvidence, withIntermediateDirectories: true)
+        try Data([4, 3, 2, 1]).write(to: conflictEvidence.appendingPathComponent(attachment.fileName))
+        let conflictState = try ProLocalState.load(root: conflictRoot)
+        do { _ = try ProLocalState.restore(evidenceBackup, current: conflictState, root: conflictRoot); fatalError("Conflicting evidence overwritten") } catch {}
+        let afterConflict = try ProLocalState.load(root: conflictRoot)
+        precondition(afterConflict.archive.drafts.isEmpty)
+        let preserved = try Data(contentsOf: conflictEvidence.appendingPathComponent(attachment.fileName))
+        precondition(preserved == Data([4, 3, 2, 1]))
         print("Pro local, plan, PDF exchange, backup and restore tests passed")
     }
 }

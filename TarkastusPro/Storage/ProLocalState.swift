@@ -6,7 +6,7 @@ struct ProLocalState: Codable {
     var archive: ProArchive
     var preferences: ProPreferences
     static var root: URL { ProAttachmentStore.directory.deletingLastPathComponent() }
-    static func load(root: URL = root) throws -> Self {
+    static func load(root: URL = ProLocalState.root) throws -> Self {
         let file = root.appendingPathComponent("state-v1.json")
         if FileManager.default.fileExists(atPath: file.path) {
             let state = try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
@@ -18,14 +18,14 @@ struct ProLocalState: Codable {
         let preferences = FileManager.default.fileExists(atPath: old.path) ? try JSONDecoder().decode(ProPreferences.self, from: Data(contentsOf: old)) : ProPreferences()
         return Self(version: 1, archive: archive, preferences: preferences)
     }
-    func save(root: URL = root) throws {
+    func save(root: URL = ProLocalState.root) throws {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try JSONEncoder().encode(self).write(to: root.appendingPathComponent("state-v1.json"), options: .atomic)
     }
 
     // Restore only into an empty report archive. Existing attachments are immutable;
     // identical files are reused, conflicting files fail before the state commit.
-    static func restore(_ bytes: Data, current: Self, root: URL = root) throws -> Self {
+    static func restore(_ bytes: Data, current: Self, root: URL = ProLocalState.root) throws -> Self {
         guard current.archive.drafts.isEmpty else {
             throw NSError(domain: "ProRestore", code: 1, userInfo: [NSLocalizedDescriptionKey: "Restore requires an empty report archive. Existing reports have not been changed."])
         }
