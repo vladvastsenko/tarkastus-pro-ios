@@ -86,6 +86,13 @@ struct ProDraftTests {
         precondition(ProPDFExchangePolicy.decide(local: nil, remote: "b") == .download)
         precondition(!ProPDFExchangePolicy.isPDF("../x.pdf"))
         precondition(!ProPDFExchangePolicy.isPDF("tarkastus-pending-x.pdf"))
+        // Cross-platform staging and draft names must never enter the finished PDF archive.
+        for name in ["TARKASTUS-PENDING-x.PDF", "tarkastus-pdf-upload-x.pdf", "TARKASTUS-PDF-UPLOAD-x.PDF", "DRAFT-TarkastusPro-x.pdf", "draft-test.pdf", " report.pdf", "report.pdf ", "bad\nname.pdf", ".pdf", "nested/report.pdf"] {
+            precondition(!ProPDFExchangePolicy.isPDF(name), "Unsafe shared PDF name: " + name)
+        }
+        for name in ["Report.PDF", "Отчёт.pdf", "Kohde 1.pdf", "Äänekoski.pdf"] {
+            precondition(ProPDFExchangePolicy.isPDF(name), "Valid shared PDF name: " + name)
+        }
         let privateArchive = ProArchive()
         let backupBytes = try ProPrivateBackup.create(archive: privateArchive, preferences: ProPreferences(), root: evidenceDir)
         let verifiedBackup = try ProPrivateBackup.read(backupBytes)
