@@ -1,4 +1,5 @@
 import SwiftUI
+import GoogleSignIn
 
 @MainActor
 final class ProStore: ObservableObject {
@@ -92,6 +93,7 @@ struct TarkastusProApp: App {
                 } message: { Text(store.error ?? "") }
             }
             }
+            .onOpenURL { url in if ProDriveConfig.enabled { _ = GIDSignIn.sharedInstance.handle(url) } }
         }
     }
 }
