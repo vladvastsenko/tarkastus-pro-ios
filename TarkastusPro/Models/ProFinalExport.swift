@@ -1,27 +1,74 @@
 import Foundation
 
-// Only free-form documents can currently be finalized. Technical protocols
-// and collections containing them remain explicitly marked drafts.
+// Finished observation records do not constitute automatic approval.
+// A technical record requires a current, explicit reviewer confirmation.
 enum ProFinalExport {
-    static func eligible(_ draft: ProDraft) -> Bool {
-        func filled(_ s: String?) -> Bool {
-            !(s ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    private static func filled(_ s: String?) -> Bool {
+        !(s ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    static func issues(_ draft: ProDraft, root: URL = ProAttachmentStore.directory) -> [String] {
+        var issues: [String] = []
+        if !filled(draft.site) { issues.append("Site") }
+        if !draft.sourceReportIDs.isEmpty { issues.append("Unexpected source reports") }
+        switch draft.kind {
+        case .freeform:
+            if !filled(draft.projectFields["Title"]) { issues.append("Title") }
+            if !filled(draft.projectFields["Content"]) { issues.append("Content") }
+            if !draft.fireEntries.isEmpty || !draft.moisturePoints.isEmpty || !(draft.materials ?? []).isEmpty { issues.append("Unexpected technical records") }
+        case .waterproofing:
+            if !filled(draft.inspector) { issues.append("Inspector") }
+            if !filled(draft.projectFields["inspectionDate"]) { issues.append("Inspection date") }
+            if !filled(draft.projectFields["inspectionResult"]) { issues.append("Inspector's finding") }
+            if !(draft.materials ?? []).contains(where: { filled($0.product) && filled($0.manufacturer) }) {
+                issues.append("Document at least one material and manufacturer")
+            }
+            if !draft.fireEntries.isEmpty || !draft.moisturePoints.isEmpty { issues.append("Unexpected technical records") }
+        case .firestop:
+            if !filled(draft.inspector) { issues.append("Inspector") }
+            if draft.fireEntries.isEmpty { issues.append("Add a firestop record") }
+            if !draft.moisturePoints.isEmpty { issues.append("Unexpected moisture records") }
+            for entry in draft.fireEntries {
+                for key in ["location", "construction", "service"] where !filled(entry.values[key]) {
+                    issues.append("F" + String(entry.number) + ": " + ProSchema.label(key, kind: .firestop))
+                }
+            }
+        case .moisture:
+            if !filled(draft.inspector) { issues.append("Inspector") }
+            if draft.moisturePoints.isEmpty { issues.append("Add a measurement point") }
+            if !draft.fireEntries.isEmpty { issues.append("Unexpected firestop records") }
+            for point in draft.moisturePoints {
+                if !filled(point.values["location"]) { issues.append("M" + String(point.number) + ": Location") }
+                if point.readings.isEmpty { issues.append("M" + String(point.number) + ": No readings") }
+                for reading in point.readings {
+                    for key in ProMoistureEvidence.issues(reading.values) {
+                        issues.append("M" + String(point.number) + "/" + String(reading.number) + ": " + ProSchema.label(key, kind: .moisture))
+                    }
+                }
+            }
+        case .finalReport:
+            issues.append("Combined report export is not enabled yet")
         }
-        return draft.kind == .freeform && filled(draft.projectFields["Title"]) &&
-            filled(draft.projectFields["Content"]) && filled(draft.site) &&
-            draft.fireEntries.isEmpty && draft.moisturePoints.isEmpty &&
-            draft.sourceReportIDs.isEmpty && (draft.materials ?? []).isEmpty
+        let hasSignature = (draft.evidenceFiles ?? []).contains { $0.kind == .signature }
+        if (draft.kind != .freeform || hasSignature) && !ProReviewPolicy.current(draft, root: root) {
+            issues.append("Confirm review of the current version")
+        }
+        if (draft.evidenceFiles ?? []).filter({ $0.kind == .signature }).count > 1 {
+            issues.append("Only one report signature is allowed")
+        }
+        return issues
+    }
+    static func eligible(_ draft: ProDraft, root: URL = ProAttachmentStore.directory) -> Bool {
+        issues(draft, root: root).isEmpty
     }
     static func name(_ draft: ProDraft) -> String {
-        [draft.projectFields["Title"] ?? "", draft.site]
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let title = draft.kind == .freeform ? draft.projectFields["Title"] ?? "" : draft.kind.title
+        return [title, draft.site].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }.joined(separator: "_")
     }
     static func validate(_ draft: ProDraft) throws {
-        guard eligible(draft) else {
-            throw NSError(domain: "ProFinalExport", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Only a free-form document with a title, site and content can be finalized."
-            ])
+        let missing = issues(draft)
+        guard missing.isEmpty else {
+            throw NSError(domain: "ProFinalExport", code: 1, userInfo: [NSLocalizedDescriptionKey: missing.joined(separator: "\n")])
         }
     }
 }

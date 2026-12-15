@@ -202,6 +202,29 @@ struct ProDraftTests {
         precondition(ProReviewPolicy.current(evidenceReview, root: photoRoot))
         try Data([2, 1]).write(to: photoRoot.appendingPathComponent(reviewFile.fileName))
         precondition(!ProReviewPolicy.current(evidenceReview, root: photoRoot))
-        print("Pro calculations, restore, export and review invalidation tests passed")
+        var wetRecord = ProDraft(kind: .waterproofing)
+        wetRecord.site = "Site A"
+        wetRecord.inspector = "Inspector"
+        wetRecord.projectFields = ["inspectionDate": "2026-12-15", "inspectionResult": "Observed condition recorded"]
+        var wetMaterial = ProMaterialEntry()
+        wetMaterial.manufacturer = "Test"
+        wetMaterial.product = "Test product"
+        wetRecord.materials = [wetMaterial]
+        precondition(!ProFinalExport.eligible(wetRecord, root: evidenceDir))
+        wetRecord.review = try ProReviewPolicy.confirm(wetRecord, root: evidenceDir)
+        precondition(ProFinalExport.eligible(wetRecord, root: evidenceDir))
+        wetRecord.notes = "Changed"
+        precondition(!ProFinalExport.eligible(wetRecord, root: evidenceDir))
+        var signedFree = ProDraft(kind: .freeform)
+        signedFree.site = "Site A"
+        signedFree.inspector = "Inspector"
+        signedFree.projectFields = ["Title": "Report", "Content": "Text"]
+        signedFree.evidenceFiles = [signature]
+        precondition(!ProFinalExport.eligible(signedFree, root: evidenceDir))
+        signedFree.review = try ProReviewPolicy.confirm(signedFree, root: evidenceDir)
+        precondition(ProFinalExport.eligible(signedFree, root: evidenceDir))
+        signedFree.projectFields["Content"] = "New text"
+        precondition(!ProFinalExport.eligible(signedFree, root: evidenceDir))
+        print("Pro reviewed observation export and signature gate tests passed")
     }
 }

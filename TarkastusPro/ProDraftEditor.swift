@@ -128,11 +128,13 @@ struct ProDraftEditor: View {
                     }
                 }
             }
-            if draft.kind == .freeform {
+            if draft.kind != .finalReport {
                 Section("Finished PDF") {
-                    Text("Save a finished free-form document, not a technical approval. Signatures are not included yet.").font(.footnote)
+                    Text("Save the documented observations, not an automatic technical approval. A handwritten signature is included only after review of this version.").font(.footnote)
+                    let issues = ProFinalExport.issues(draft)
+                    ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in Text(issue).font(.caption).foregroundStyle(.secondary) }
                     Button("Save finished PDF") { confirmFinalExport = true }
-                        .disabled(!store.available || !ProFinalExport.eligible(draft))
+                        .disabled(!store.available || !issues.isEmpty)
                     if let finalURL { ShareLink(item: finalURL) }
                 }
             }
@@ -151,7 +153,7 @@ struct ProDraftEditor: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { Text("You are confirming your review of the recorded content, not an automatic technical approval. Any change to the report or its files invalidates this confirmation.") }
-        .confirmationDialog("Save finished free-form PDF?", isPresented: $confirmFinalExport, titleVisibility: .visible) {
+        .confirmationDialog("Save finished PDF?", isPresented: $confirmFinalExport, titleVisibility: .visible) {
             Button("Save PDF") { finalize() }
             Button("Cancel", role: .cancel) {}
         } message: { Text("The document will be added to the shared PDF archive. Existing PDF files will not be overwritten. Google Drive transfer still requires a separate synchronization.") }
@@ -181,7 +183,7 @@ struct ProDraftEditor: View {
         do {
             guard premium.hasPremium || network.status == .online else { throw CocoaError(.fileWriteUnknown) }
             try ProFinalExport.validate(draft)
-            let data = try ProDraftPDF.render(draft, sources: [], finalizedFreeform: true)
+            let data = try ProDraftPDF.render(draft, sources: [], finalizedRecord: true)
             guard let pdf = PDFDocument(data: data), !pdf.isLocked, pdf.pageCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
             guard store.save(draft) else { throw CocoaError(.fileWriteUnknown) }
             let root = try ProSharedPDFArchive.directory()
@@ -246,7 +248,7 @@ struct ProFireEntryEditor: View {
                 if issues.isEmpty { Text("No missing fields in the preliminary check. This is not approval.") }
             }
             Section("Inspection status") {
-                Text("Draft only — acceptance is disabled until technical evidence validation and attachment support are complete.")
+                Text("Observation record only. Automatic technical acceptance is not available.")
                     .font(.footnote)
                 Text(ProTechnicalLanguage.label("pending", kind: .firestop, language: language))
             }

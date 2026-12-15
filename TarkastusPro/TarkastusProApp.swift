@@ -64,7 +64,7 @@ struct TarkastusProApp: App {
             NavigationStack {
                 List {
                     Section {
-                        Text("Development build — finished free-form PDFs available. Technical protocols remain drafts.")
+                        Text("Development build — reviewed observation PDFs available. No automatic technical approval.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     Section("New report") {

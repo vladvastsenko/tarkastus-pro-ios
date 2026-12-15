@@ -12,8 +12,8 @@ enum ProDraftPDF {
         let pins: [ProPlanPin]
         let targets: [ProPlanTarget]
     }
-    static func render(_ draft: ProDraft, sources: [ProDraft], finalizedFreeform: Bool = false) throws -> Data {
-        if finalizedFreeform { try ProFinalExport.validate(draft) }
+    static func render(_ draft: ProDraft, sources: [ProDraft], finalizedRecord: Bool = false) throws -> Data {
+        if finalizedRecord { try ProFinalExport.validate(draft) }
         let language = draft.pdfLanguage
         func label(_ key: String, kind: ProReportKind) -> String { ProTechnicalLanguage.label(key, kind: kind, language: language) }
         func reportTitle(_ kind: ProReportKind) -> String {
@@ -45,7 +45,7 @@ enum ProDraftPDF {
         func fields(_ values: [String: String], kind: ProReportKind) {
             for key in values.keys.sorted() {
                 guard let value = values[key], !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
-                if key == "result" && kind == .firestop { add("Inspection status: not approved (draft)"); continue }
+                if key == "result" && kind == .firestop { add(finalizedRecord ? "Inspection status: observations only — no approval recorded" : "Inspection status: not approved (draft)"); continue }
                 let displayed = kind == .moisture && ["method", "unit", "purpose", "scope"].contains(key) ? label(value, kind: kind) : value
                 add(label(key, kind: kind) + ": " + displayed)
             }
@@ -64,8 +64,8 @@ enum ProDraftPDF {
                 let value = reportProfile.value(key)
                 if !value.isEmpty { add(ProL10n.text(ProProfile.label(key), language: language) + ": " + value) }
             }
-            // A review is not an approval and is only displayed on finished free-form documents.
-            if finalizedFreeform, let review = r.review, ProReviewPolicy.current(r) {
+            // A current review binds the rendered record to its documented evidence.
+            if finalizedRecord, let review = r.review, ProReviewPolicy.current(r) {
                 add("Reviewed by: " + review.inspector)
                 let format = DateFormatter()
                 format.locale = Locale(identifier: language)
@@ -77,7 +77,7 @@ enum ProDraftPDF {
             add(ProL10n.text("Site", language: language) + ": " + r.site)
             add(ProL10n.text("Inspector", language: language) + ": " + r.inspector)
             add(ProL10n.text("Notes", language: language) + ": " + r.notes)
-            if finalizedFreeform {
+            if finalizedRecord && r.kind == .freeform {
                 add(r.projectFields["Title"] ?? "", bold: true)
                 add(r.projectFields["Content"] ?? "")
             } else {
@@ -121,8 +121,11 @@ enum ProDraftPDF {
                 context.beginPage()
                 number += 1
                 let style: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 12), .foregroundColor: UIColor.darkGray]
-                let pageLabel = finalizedFreeform ? ProL10n.title(.freeform, language: language) : ProDraftMark.text(language)
+                let pageLabel = finalizedRecord ? reportTitle(draft.kind) : ProDraftMark.text(language)
                 (pageLabel as NSString).draw(in: CGRect(x: 36, y: 25, width: page.width - 155, height: 36), withAttributes: style)
+                if finalizedRecord && draft.kind != .freeform {
+                    ("Observations only — no automatic compliance approval" as NSString).draw(in: CGRect(x: 36, y: 83, width: page.width - 72, height: 15), withAttributes: [.font: UIFont.systemFont(ofSize: 9), .foregroundColor: UIColor.darkGray])
+                }
                 if options.showHeader { (profile.header as NSString).draw(in: CGRect(x: 36, y: 51, width: page.width - 160, height: 32), withAttributes: [.font: body]) }
                 if options.showLogo, let logo = profile.logo {
                     do {
@@ -209,6 +212,15 @@ enum ProDraftPDF {
                     } catch { failure = error; return }
                 }
                 flushPhotos()
+            }
+            // Only a signature explicitly attached to the reviewed record is included.
+            // Profile signatures are never inserted automatically.
+            if finalizedRecord, ProReviewPolicy.current(draft),
+               let signature = (draft.evidenceFiles ?? []).first(where: { $0.kind == .signature }) {
+                do {
+                    guard let image = UIImage(data: try ProAttachmentStore.read(signature)) else { throw CocoaError(.fileReadCorruptFile) }
+                    imagePage(image, caption: ProL10n.text("Signature", language: language) + " · " + draft.inspector + " · Handwritten image, not a certified digital signature")
+                } catch { failure = error }
             }
         }
         if let failure { throw failure }
