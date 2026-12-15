@@ -2,11 +2,22 @@ import SwiftUI
 
 struct ProSettingsView: View {
     @EnvironmentObject private var store: ProStore
+    @EnvironmentObject private var premium: ProPremium
+    @EnvironmentObject private var network: ProNetwork
+    @EnvironmentObject private var ads: ProAds
+    @AppStorage("appLanguage") private var language = "en"
     @Environment(\.dismiss) private var dismiss
     @State var preferences: ProPreferences
     var body: some View {
         Form {
             Section("Language") { ProLanguageSettingsPicker() }
+            Section("Security") { ProBiometricSetting() }
+            Section("Subscription") {
+                NavigationLink("Premium") { ProPremiumView() }
+                if ProAds.allowed(premium, network) && ads.privacyRequired {
+                    Button(ProAdsPrivacyWords.label(language)) { Task { await ads.privacyOptions(premium: premium, network: network) } }
+                }
+            }
             Section("Personal information") {
                 TextField("First name", text: $preferences.profile.firstName)
                 TextField("Last name", text: $preferences.profile.lastName)

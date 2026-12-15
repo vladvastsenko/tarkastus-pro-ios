@@ -36,6 +36,7 @@ struct ProBackupDocument: FileDocument {
 
 struct ProDriveView: View {
     @EnvironmentObject private var store: ProStore
+    @EnvironmentObject private var premium: ProPremium
     @AppStorage("proCompanyBindingV1") private var binding = Data()
     @State private var email = ""
     @State private var folderInput = ""
@@ -56,7 +57,7 @@ struct ProDriveView: View {
                 Text("Only completed PDF documents are exchanged. Draft previews are excluded.")
                 NavigationLink("Shared PDFs") { ProSharedPDFView() }
                 Link("Open Google Drive", destination: URL(string: "https://drive.google.com/drive/my-drive")!)
-                if ProDriveConfig.enabled {
+                if ProDriveConfig.enabled && premium.canUseDrive {
                     Text("Development connection — test Google account only. Production access is disabled.").font(.caption)
                     if !email.isEmpty { Text(email) }
                     Button("Connect Google Drive") { connect() }
@@ -71,6 +72,8 @@ struct ProDriveView: View {
                     Button("Check folder") { checkFolder() }.disabled(email.isEmpty || folderInput.isEmpty)
                     if let folder { Text(folder.name).font(.headline) }
                     Button("Synchronize PDFs") { confirmation = true }.disabled(folder == nil)
+                } else if !premium.hasPremium {
+                    NavigationLink("Premium") { ProPremiumView() }
                 } else {
                     Text("A separate Pro iOS OAuth client and Premium configuration are required before connection is enabled.").font(.footnote)
                 }
@@ -83,8 +86,8 @@ struct ProDriveView: View {
                         document = ProBackupDocument(data: try backupData())
                         exporting = true
                     } catch { notice = error.localizedDescription }
-                }.disabled(!store.available || !store.preferencesAvailable)
-                if ProDriveConfig.enabled {
+                }.disabled(!premium.canUseLocalBackups || !store.available || !store.preferencesAvailable)
+                if ProDriveConfig.enabled && premium.canUseDrive {
                     Button("Save private backup to Drive") { backupConfirmation = true }
                         .disabled(email.isEmpty || !store.available || !store.preferencesAvailable)
                 }
@@ -112,7 +115,7 @@ struct ProDriveView: View {
     }
 
     private func backupData() throws -> Data {
-        guard store.available, store.preferencesAvailable else { throw CocoaError(.fileReadCorruptFile) }
+        guard premium.canUseLocalBackups, store.available, store.preferencesAvailable else { throw CocoaError(.fileReadCorruptFile) }
         let data = try ProPrivateBackup.create(archive: store.archive, preferences: store.preferences)
         _ = try ProPrivateBackup.read(data)
         return data
@@ -138,7 +141,7 @@ struct ProDriveView: View {
         return controller
     }
     private func client() async throws -> (DriveClient, String) {
-        guard ProDriveConfig.enabled, let user = GIDSignIn.sharedInstance.currentUser, user.grantedScopes?.contains(scope) == true else { throw DriveError.invalidResponse }
+        guard ProDriveConfig.enabled, premium.canUseDrive, let user = GIDSignIn.sharedInstance.currentUser, user.grantedScopes?.contains(scope) == true else { throw DriveError.invalidResponse }
         let refreshed = try await user.refreshTokensIfNeeded()
         guard let identity = refreshed.userID, !identity.isEmpty else { throw DriveError.invalidResponse }
         if !binding.isEmpty { guard let bound, bound.identity == identity else { throw DriveError.invalidName } }
@@ -162,6 +165,7 @@ struct ProDriveView: View {
             try await client.excludePrivateBackupFolder(verified.id)
             try ProCompanyBinding.validate(existing: binding, identity: identity, folder: verified.id)
             if binding.isEmpty { binding = try JSONEncoder().encode(ProCompanyBinding(identity: identity, folder: verified.id, name: verified.name)) }
+            guard premium.canUseDrive else { throw DriveError.invalidResponse }
             notice = try await ProPDFSync.sync(client: client, company: verified.id, account: identity)
         }
     }
@@ -175,6 +179,7 @@ struct ProDriveView: View {
             let bytes = try JSONEncoder().encode(envelope)
             let name = "TarkastusPro-iOS-" + UUID().uuidString + ".json"
             try await client.validatePrivateFolder(destination, excluding: excluding)
+            guard premium.canUseDrive else { throw DriveError.invalidResponse }
             let id = try await client.upload(name: name, parent: destination, data: bytes, mimeType: "application/json")
             try await client.validatePrivateBackupFile(id, in: destination)
             let verified = try await client.download(id: id)
@@ -183,7 +188,7 @@ struct ProDriveView: View {
         }
     }
     private func run(_ action: @escaping @MainActor () async throws -> Void) {
-        guard !busy, ProDriveConfig.enabled else { return }
+        guard !busy, ProDriveConfig.enabled, premium.canUseDrive else { return }
         busy = true; notice = ""
         Task { @MainActor in
             defer { busy = false }

@@ -46,9 +46,15 @@ final class ProStore: ObservableObject {
 @main
 struct TarkastusProApp: App {
     @StateObject private var store = ProStore()
+    @StateObject private var premium = ProPremium()
+    @StateObject private var network = ProNetwork()
+    @StateObject private var ads = ProAds()
+    @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
+            ProBiometricGate {
             ProLanguageGate(personalName: store.preferences.profile.firstName) {
+            ProNetworkGate {
             NavigationStack {
                 List {
                     Section {
@@ -60,6 +66,11 @@ struct TarkastusProApp: App {
                             NavigationLink(kind.title) { ProDraftEditor(draft: store.newDraft(kind)) }
                         }
                     }.disabled(!store.available)
+                    Section {
+                        NavigationLink { ProPremiumView() } label: {
+                            Label(premium.hasPremium ? "Premium" : "Free", systemImage: premium.hasPremium ? "crown.fill" : "crown")
+                        }
+                    }
                     Section("Documents and cloud") {
                         NavigationLink("Shared PDFs") { ProSharedPDFView() }
                         NavigationLink("Google Drive") { ProDriveView() }
@@ -77,6 +88,9 @@ struct TarkastusProApp: App {
                         }
                     }
                 }
+                .safeAreaInset(edge: .bottom) {
+                    if ProAds.allowed(premium, network) && ads.ready { ProTestBanner().frame(width: 320, height: 50) }
+                }
                 .scrollContentBackground(.hidden)
                 .background(Color(red: 1, green: 0.96, blue: 0.91))
                 .navigationTitle("Pro")
@@ -93,6 +107,16 @@ struct TarkastusProApp: App {
                 } message: { Text(store.error ?? "") }
             }
             }
+            }
+            }
+            .environmentObject(premium)
+            .environmentObject(network)
+            .environmentObject(ads)
+            .task { await premium.start() }
+            .task(id: ProAds.allowed(premium, network)) {
+                if ProAds.allowed(premium, network) { await ads.prepare(premium: premium, network: network) }
+            }
+            .onChange(of: phase) { value in if value == .active { Task { await premium.refresh() } } }
             .onOpenURL { url in if ProDriveConfig.enabled { _ = GIDSignIn.sharedInstance.handle(url) } }
         }
     }
