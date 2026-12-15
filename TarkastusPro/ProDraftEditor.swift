@@ -1,9 +1,12 @@
 import SwiftUI
+import PDFKit
 
 struct ProDraftEditor: View {
     @EnvironmentObject private var store: ProStore
     @Environment(\.dismiss) private var dismiss
     @State var draft: ProDraft
+    @State private var draftPreview: PDFDocument?
+    @State private var previewError: String?
 
     var body: some View {
         Form {
@@ -65,8 +68,26 @@ struct ProDraftEditor: View {
                     }
                 }
             }
+            Section("Draft PDF") {
+                Button("Preview draft PDF") {
+                    do {
+                        let data = try ProDraftPDF.render(draft, sources: store.archive.drafts)
+                        guard let document = PDFDocument(data: data) else { throw CocoaError(.fileReadCorruptFile) }
+                        draftPreview = document
+                    } catch { previewError = error.localizedDescription }
+                }
+                Text("English review copy only. Not a final report or a technical approval.").font(.footnote)
+                if let previewError { Text(previewError).foregroundStyle(.red).font(.footnote) }
+            }
             Section("Report attachments") {
                 ProEvidenceEditor(files: $draft.evidenceFiles, kinds: [.photo, .plan, .signature])
+            }
+        }
+        .sheet(isPresented: Binding(get: { draftPreview != nil }, set: { if !$0 { draftPreview = nil } })) {
+            NavigationStack {
+                Group { if let draftPreview { ProPDFView(document: draftPreview) } }
+                    .navigationTitle("Draft PDF")
+                    .toolbar { Button("Close") { draftPreview = nil } }
             }
         }
         .navigationTitle(draft.kind.title)
