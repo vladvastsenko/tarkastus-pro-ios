@@ -143,6 +143,18 @@ struct ProDraftTests {
         precondition(projection["value"] == nil && projection["pressure"] == nil && projection["reviewed"] == nil)
         precondition(ProMoistureMath.visible("wetMass", method: "gravimetric", unit: "dryMassPct"))
         precondition(!ProMoistureMath.visible("wetMass", method: "surface", unit: "index"))
-        print("Pro local, plan, exchange, restore and moisture arithmetic tests passed")
+        precondition(ProMoistureDevices.all.count == 17)
+        precondition(ProMoistureDevices.units(method: "pin", instrument: "Tramex CME5").isEmpty)
+        precondition(ProMoistureDevices.units(method: "surface", instrument: "Gann Hydromette BL Compact B 2") == ["index"])
+        let surface = ["method": "surface", "unit": "deviceMass", "instrument": "Tramex CME5", "material": "Concrete", "scale": "device", "value": "6.1", "date": "2026-12-15T12:00"]
+        precondition(ProMoistureEvidence.issues(surface).contains("value"))
+        var bore = ["method": "borehole", "unit": "rh", "instrument": "Vaisala SHM40 / HMP40S", "material": "Concrete", "value": "80", "date": "2026-12-15T12:00", "prepared": "2026-12-12T12:00", "probeTime": "2026-12-15T11:00", "stabilized": "2026-12-15T11:30"]
+        precondition(ProMoistureEvidence.issues(bore).isEmpty)
+        bore["stabilized"] = "2026-12-15T11:29"
+        precondition(ProMoistureEvidence.issues(bore).contains("stabilized"))
+        precondition(ProWaterproofingMath.actualPerArea(area: "10", total: "12") == Decimal(string: "1.2"))
+        precondition(ProWaterproofingMath.requiredTotal(area: "10", rate: "1,2") == 12)
+        precondition(ProWaterproofingMath.actualPerArea(area: "0", total: "12") == nil)
+        print("Pro arithmetic, instrument catalogue, evidence and restore tests passed")
     }
 }

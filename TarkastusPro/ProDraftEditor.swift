@@ -24,6 +24,11 @@ struct ProDraftEditor: View {
                         ProFieldList(keys: ProSchema.waterproofingGroups[i].1, kind: .waterproofing, values: $draft.projectFields)
                     }
                 }
+                Section("Consumption calculation") {
+                    ProConsumptionView(fields: draft.projectFields, surface: "wall", title: "Walls")
+                    ProConsumptionView(fields: draft.projectFields, surface: "floor", title: "Floor")
+                    Text("Use the same unit (kg or l) for the total and the manufacturer rate. Arithmetic only; no automatic approval.").font(.footnote)
+                }
                 Section("Materials") {
                     ProMaterialsEditor(materials: Binding(get: { draft.materials ?? [] }, set: { draft.materials = $0 }))
                 }
@@ -213,6 +218,16 @@ struct ProReadingEditor: View {
                     ForEach(ProSchema.units(for: method), id: \.self) { Text(ProTechnicalLanguage.label($0, kind: .moisture, language: language)).tag($0) }
                 }.disabled(hasEvidence)
                 if hasEvidence { Text("Add a new reading to change the method or unit.").font(.footnote) }
+                if !hasEvidence {
+                    Menu("Choose instrument") {
+                        ForEach(ProMoistureDevices.all.filter { $0.methods.contains(method) }, id: \.name) { device in
+                            Button(device.name) {
+                                reading.values["instrument"] = device.name
+                                reading.values["unit"] = ProMoistureDevices.units(method: method, instrument: device.name).first ?? unit
+                            }
+                        }
+                    }
+                }
             }
             Section("Measurement evidence") {
                 ProFieldList(keys: ProSchema.moistureReading.filter {
@@ -237,6 +252,14 @@ struct ProReadingEditor: View {
                     }
                 }
             }
+            Section("Evidence checks") {
+                let issues = ProMoistureEvidence.issues(reading.values)
+                if issues.isEmpty { Text("No missing fields in the current evidence check. Not an approval.") }
+                ForEach(issues, id: \.self) { key in
+                    Label(ProTechnicalLanguage.label(key, kind: .moisture, language: language), systemImage: "exclamationmark.circle").foregroundStyle(.secondary)
+                }
+                Text("Dates: yyyy-MM-ddTHH:mm. Confirmation fields: yes or no.").font(.caption)
+            }
             Section("Reading photos") {
                 ProEvidenceEditor(files: $reading.evidenceFiles, kinds: [.photo])
             }
@@ -249,5 +272,21 @@ struct ProReadingEditor: View {
     }
     private var hasEvidence: Bool {
         !(reading.evidenceFiles ?? []).isEmpty || reading.values.contains { key, value in !["method","unit"].contains(key) && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+}
+
+struct ProConsumptionView: View {
+    let fields: [String: String]
+    let surface: String
+    let title: String
+    var body: some View {
+        let area = fields[surface + "AreaM2"] ?? ""
+        let total = fields[surface + "WaterproofingConsumptionLitres"] ?? ""
+        let rate = fields[surface + "RequiredWaterproofingConsumptionPerM2"] ?? ""
+        VStack(alignment: .leading) {
+            Text(title).font(.headline)
+            LabeledContent("Actual per m²", value: ProWaterproofingMath.display(ProWaterproofingMath.actualPerArea(area: area, total: total)))
+            LabeledContent("Required total", value: ProWaterproofingMath.display(ProWaterproofingMath.requiredTotal(area: area, rate: rate)))
+        }
     }
 }

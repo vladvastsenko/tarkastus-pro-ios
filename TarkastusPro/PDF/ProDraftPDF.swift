@@ -89,6 +89,7 @@ enum ProDraftPDF {
                     let title = name + " · " + label("reading", kind: .moisture) + " " + String(reading.number)
                     add(title, bold: true)
                     fields(ProMoistureMath.projected(reading.values), kind: .moisture)
+                    for issue in ProMoistureEvidence.issues(reading.values) { add("Check: " + label(issue, kind: .moisture)) }
                     if ProMoistureMath.isCalculated(reading.values["method"] ?? "") { add("Calculated result only — not validated or approved.") }
                     evidence(reading.evidenceFiles, title: r.site + " · " + title)
                 }
