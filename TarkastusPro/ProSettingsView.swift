@@ -52,7 +52,14 @@ struct ProPDFOptionsForm: View {
     var body: some View {
         Section("PDF layout") {
             Picker("Paper", selection: $options.paper) { Text("A4").tag("A4"); Text("A3").tag("A3") }
-            Picker("Photos per page", selection: $options.photosPerPage) { Text("4").tag(4); Text("9").tag(9) }
+            Picker("Photos per page", selection: $options.photosPerPage) {
+                ForEach(ProPDFOptions.photoCounts, id: \.self) { Text(String($0)).tag($0) }
+            }
+            Picker(ProPDFOptions.qualityTitle(ProL10n.current), selection: Binding(
+                get: { options.resolvedPhotoQuality }, set: { options.photoQuality = $0 }
+            )) {
+                ForEach(ProPDFOptions.qualities, id: \.self) { Text("\($0)%").tag($0) }
+            }
             Toggle("Page numbers", isOn: $options.showPageNumbers)
             Toggle("Header", isOn: $options.showHeader)
             Toggle("Footer", isOn: $options.showFooter)

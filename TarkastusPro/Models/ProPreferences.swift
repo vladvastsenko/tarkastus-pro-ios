@@ -46,8 +46,32 @@ struct ProPDFOptions: Codable, Equatable {
     var showLogo = false
     var showSignature = false
     var showPageNumbers = true
-    var columns: Int { photosPerPage == 4 ? 2 : 3 }
-    var capacity: Int { columns * columns }
+    static let photoCounts = [1, 2, 4, 6, 9, 12]
+    static func grid(_ count: Int) -> (columns: Int, rows: Int) {
+        switch count {
+        case 1: return (1, 1)
+        case 2: return (1, 2)
+        case 6: return (2, 3)
+        case 9: return (3, 3)
+        case 12: return (3, 4)
+        default: return (2, 2)
+        }
+    }
+    // Optional so old saved preferences and review fingerprints remain decodable.
+    var photoQuality: Int? = nil
+    static let qualities = [50, 70, 85, 100]
+    var resolvedPhotoQuality: Int {
+        let value = photoQuality ?? 100
+        return Self.qualities.contains(value) ? value : 100
+    }
+    var columns: Int { Self.grid(photosPerPage).columns }
+    var rows: Int { Self.grid(photosPerPage).rows }
+    var capacity: Int { columns * rows }
+    static func qualityTitle(_ language: String) -> String {
+        let languages = ["en","fi","sv","nb","da","et","lv","lt","ru","de","fr","es","it","pl","nl","pt","cs","sk","hu","ro","bg","hr","sl","el","uk"]
+        let titles = ["Photo quality","Kuvien laatu","Bildkvalitet","Bildekvalitet","Billedkvalitet","Fotode kvaliteet","Foto kvalitāte","Nuotraukų kokybė","Качество фотографий","Fotoqualität","Qualité des photos","Calidad de las fotos","Qualità foto","Jakość zdjęć","Fotokwaliteit","Qualidade das fotografias","Kvalita fotografií","Kvalita fotografií","Fényképminőség","Calitatea fotografiilor","Качество на снимките","Kvaliteta fotografija","Kakovost fotografij","Ποιότητα φωτογραφιών","Якість фотографій"]
+        return titles[languages.firstIndex(of: language) ?? 0]
+    }
     var isA3: Bool { paper == "A3" }
 }
 

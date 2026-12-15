@@ -172,7 +172,8 @@ enum ProDraftPDF {
                     let n = options.columns
                     let gap: CGFloat = 9
                     let width = (content.width - CGFloat(n - 1) * gap) / CGFloat(n)
-                    let height = (content.height - CGFloat(n - 1) * gap) / CGFloat(n)
+                    let rows = options.rows
+                    let height = (content.height - CGFloat(rows - 1) * gap) / CGFloat(rows)
                     for (index, photo) in photos.enumerated() {
                         let x = content.minX + CGFloat(index % n) * (width + gap)
                         let y = content.minY + CGFloat(index / n) * (height + gap)
@@ -208,7 +209,13 @@ enum ProDraftPDF {
                                 flushPhotos()
                                 imagePage(image, caption: caption)
                             } else {
-                                photos.append((image, caption))
+                                let output: UIImage
+                                if options.resolvedPhotoQuality < 100 {
+                                    guard let compressed = image.jpegData(compressionQuality: CGFloat(options.resolvedPhotoQuality) / 100),
+                                          let decoded = UIImage(data: compressed) else { throw CocoaError(.fileReadCorruptFile) }
+                                    output = decoded
+                                } else { output = image }
+                                photos.append((output, caption))
                                 if photos.count == options.capacity { flushPhotos() }
                             }
                         }
