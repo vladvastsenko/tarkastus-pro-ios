@@ -82,6 +82,19 @@ struct ProDraftTests {
         precondition(marked.validPlanPins[0].x == 0.5)
         marked.evidenceFiles = []
         precondition(marked.validPlanPins.isEmpty)
-        print("Pro draft, archive, catalogue, evidence, attachment, layout and plan tests passed")
+        precondition(ProPDFExchangePolicy.decide(local: "a", remote: "b") == .conflict)
+        precondition(ProPDFExchangePolicy.decide(local: nil, remote: "b") == .download)
+        precondition(!ProPDFExchangePolicy.isPDF("../x.pdf"))
+        precondition(!ProPDFExchangePolicy.isPDF("tarkastus-pending-x.pdf"))
+        let privateArchive = ProArchive()
+        let backupBytes = try ProPrivateBackup.create(archive: privateArchive, preferences: ProPreferences(), root: evidenceDir)
+        let verifiedBackup = try ProPrivateBackup.read(backupBytes)
+        precondition(verifiedBackup.archive.drafts.isEmpty)
+        let folderID = try ProCompanyBinding.folderID("https://drive.google.com/drive/folders/abc_123")
+        precondition(folderID == "abc_123")
+        let bound = ProCompanyBinding(identity: "account", folder: "one", name: "Company")
+        let binding = try JSONEncoder().encode(bound)
+        do { try ProCompanyBinding.validate(existing: binding, identity: "other", folder: "one"); fatalError("Cross-account binding accepted") } catch {}
+        print("Pro local, plan, PDF exchange and backup tests passed")
     }
 }

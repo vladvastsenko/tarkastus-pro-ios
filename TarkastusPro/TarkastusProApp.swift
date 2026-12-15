@@ -59,6 +59,10 @@ struct TarkastusProApp: App {
                             NavigationLink(kind.title) { ProDraftEditor(draft: store.newDraft(kind)) }
                         }
                     }.disabled(!store.available)
+                    Section("Documents and cloud") {
+                        NavigationLink("Shared PDFs") { ProSharedPDFView() }
+                        NavigationLink("Google Drive") { ProDriveView() }
+                    }
                     Section("Saved drafts") {
                         ForEach(store.archive.drafts) { draft in
                             NavigationLink {
