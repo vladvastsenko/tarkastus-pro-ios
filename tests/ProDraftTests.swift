@@ -45,6 +45,16 @@ struct ProDraftTests {
         precondition(ProCatalog.products(for: "vedeneriste", manufacturer: "Kiilto").contains("Kerafiber"))
         precondition(ProCatalog.manufacturers(for: "vedeneriste").count == 5)
         precondition(ProCatalog.fireProducts["Bison"]?.isEmpty == true)
-        print("Pro draft, archive, catalogue and preliminary evidence tests passed")
+        let evidenceDir = directory.appendingPathComponent("evidence")
+        let bytes = Data([1, 2, 3])
+        let photo = try ProAttachmentStore.write(bytes, kind: .photo, directory: evidenceDir)
+        let signature = try ProAttachmentStore.write(bytes, kind: .signature, directory: evidenceDir)
+        precondition(photo.fileName.hasSuffix(".jpg") && signature.fileName.hasSuffix(".png"))
+        precondition(photo.id != signature.id)
+        let stored = try ProAttachmentStore.read(photo, directory: evidenceDir)
+        precondition(stored == bytes)
+        try Data([1]).write(to: evidenceDir.appendingPathComponent(photo.fileName))
+        do { _ = try ProAttachmentStore.read(photo, directory: evidenceDir); fatalError("Truncated attachment accepted") } catch {}
+        print("Pro draft, archive, catalogue, evidence and attachment tests passed")
     }
 }

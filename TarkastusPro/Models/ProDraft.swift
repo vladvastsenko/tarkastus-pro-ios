@@ -20,6 +20,7 @@ struct ProEvidenceEntry: Codable, Identifiable, Equatable {
     let number: Int
     var values: [String: String] = [:]
     var attachments: [String: [String]] = [:]
+    var evidenceFiles: [ProAttachment]? = nil
 }
 
 struct ProMeasurementPoint: Codable, Identifiable, Equatable {
@@ -27,6 +28,7 @@ struct ProMeasurementPoint: Codable, Identifiable, Equatable {
     let number: Int
     var values: [String: String] = [:]
     var readings: [ProEvidenceEntry] = []
+    var evidenceFiles: [ProAttachment]? = nil
     private(set) var nextReadingNumber = 1
 
     mutating func addReading() {
@@ -50,6 +52,7 @@ struct ProDraft: Codable, Identifiable, Equatable {
     var fireEntries: [ProEvidenceEntry] = []
     var moisturePoints: [ProMeasurementPoint] = []
     var sourceReportIDs: [UUID] = []
+    var evidenceFiles: [ProAttachment]? = nil
     private(set) var nextNumber = 1
 
     mutating func addFireEntry() {

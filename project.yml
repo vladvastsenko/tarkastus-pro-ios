@@ -13,5 +13,6 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Tarkastus Pro
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: Take photographs for inspection reports.
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"

@@ -65,6 +65,9 @@ struct ProDraftEditor: View {
                     }
                 }
             }
+            Section("Report attachments") {
+                ProEvidenceEditor(files: $draft.evidenceFiles, kinds: [.photo, .plan, .signature])
+            }
         }
         .navigationTitle(draft.kind.title)
         .toolbar { Button("Save draft") { if store.save(draft) { dismiss() } }.disabled(!store.available) }
@@ -112,6 +115,9 @@ struct ProFireEntryEditor: View {
             Section("Documented evidence") {
                 ProFieldList(keys: ProSchema.fireEntry.filter { !["manufacturer", "product", "result"].contains($0) }, kind: .firestop, values: $entry.values)
             }
+            Section("Evidence photos") {
+                ProEvidenceEditor(files: $entry.evidenceFiles, kinds: [.before, .after])
+            }
             Section("Preliminary evidence checks") {
                 let issues = ProFireEvidence.issues(entry, site: site, inspector: inspector)
                 ForEach(issues, id: \.self) { issue in
@@ -138,6 +144,9 @@ struct ProPointEditor: View {
         Form {
             Section("Point details") {
                 ProFieldList(keys: ProSchema.moisturePoint, kind: .moisture, values: $point.values)
+            }
+            Section("Point photos") {
+                ProEvidenceEditor(files: $point.evidenceFiles, kinds: [.photo])
             }
             Section("Readings") {
                 ForEach($point.readings) { $reading in
@@ -171,6 +180,9 @@ struct ProReadingEditor: View {
             }
             Section("Measurement evidence") {
                 ProFieldList(keys: ProSchema.moistureReading.filter { !["method","unit","reviewed"].contains($0) }, kind: .moisture, values: $reading.values)
+            }
+            Section("Reading photos") {
+                ProEvidenceEditor(files: $reading.evidenceFiles, kinds: [.photo])
             }
             Section {
                 Text(ProSchema.label("warning", kind: .moisture)).font(.footnote)
