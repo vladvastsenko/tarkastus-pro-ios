@@ -36,6 +36,15 @@ struct ProDraftTests {
         precondition(loaded.drafts == archive.drafts)
         try Data("invalid".utf8).write(to: file)
         do { _ = try ProArchive.read(from: file); fatalError("Corrupt archive accepted") } catch {}
-        print("Pro draft and archive tests passed")
+        var entry = ProEvidenceEntry(number: 1, values: ["manufacturer": "Hilti", "product": "CFS-C P", "eta": "ETA 13/0335", "requiredEi": "EI 90", "documentedEi": "EI 60"])
+        let issues = ProFireEvidence.issues(entry, site: "", inspector: "")
+        precondition(issues.contains("site") && issues.contains("inspector"))
+        precondition(issues.contains("eiBelow") && issues.contains("linearEta"))
+        ProFireEvidence.updateProduct(&entry, key: "manufacturer", value: "Sewatek")
+        precondition(entry.values["product"] == nil && entry.values["eta"] == nil && entry.values["result"] == "pending")
+        precondition(ProCatalog.products(for: "vedeneriste", manufacturer: "Kiilto").contains("Kerafiber"))
+        precondition(ProCatalog.manufacturers(for: "vedeneriste").count == 5)
+        precondition(ProCatalog.fireProducts["Bison"]?.isEmpty == true)
+        print("Pro draft, archive, catalogue and preliminary evidence tests passed")
     }
 }

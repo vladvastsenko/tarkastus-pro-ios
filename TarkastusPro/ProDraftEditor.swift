@@ -20,6 +20,9 @@ struct ProDraftEditor: View {
                         ProFieldList(keys: ProSchema.waterproofingGroups[i].1, kind: .waterproofing, values: $draft.projectFields)
                     }
                 }
+                Section("Materials") {
+                    ProMaterialsEditor(materials: Binding(get: { draft.materials ?? [] }, set: { draft.materials = $0 }))
+                }
             case .firestop:
                 Section("Firestop project") {
                     ProFieldList(keys: ProSchema.fireProject.filter { !["customer","site","inspector","notes","signature"].contains($0) }, kind: .firestop, values: $draft.projectFields)
@@ -28,7 +31,7 @@ struct ProDraftEditor: View {
                 Section("Firestop entries") {
                     ForEach($draft.fireEntries) { $entry in
                         NavigationLink("Firestop \(entry.number)") {
-                            ProFireEntryEditor(entry: $entry)
+                            ProFireEntryEditor(entry: $entry, site: draft.site, inspector: draft.inspector)
                         }
                     }
                     Button("Add firestop") { draft.addFireEntry() }
@@ -87,10 +90,34 @@ struct ProFieldList: View {
 
 struct ProFireEntryEditor: View {
     @Binding var entry: ProEvidenceEntry
+    let site: String
+    let inspector: String
     var body: some View {
         Form {
+            Section("Product") {
+                TextField("Manufacturer", text: productBinding("manufacturer"))
+                Menu("Choose manufacturer") {
+                    ForEach(ProCatalog.fireProducts.keys.sorted(), id: \.self) { name in
+                        Button(name) { ProFireEvidence.updateProduct(&entry, key: "manufacturer", value: name) }
+                    }
+                }
+                TextField("Product / system", text: productBinding("product"))
+                Menu("Choose product") {
+                    ForEach(ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? [], id: \.self) { name in
+                        Button(name) { ProFireEvidence.updateProduct(&entry, key: "product", value: name) }
+                    }
+                }.disabled((ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? []).isEmpty)
+                Text("Changing a product clears its previous evidence references.").font(.footnote)
+            }
             Section("Documented evidence") {
-                ProFieldList(keys: ProSchema.fireEntry.filter { $0 != "result" }, kind: .firestop, values: $entry.values)
+                ProFieldList(keys: ProSchema.fireEntry.filter { !["manufacturer", "product", "result"].contains($0) }, kind: .firestop, values: $entry.values)
+            }
+            Section("Preliminary evidence checks") {
+                let issues = ProFireEvidence.issues(entry, site: site, inspector: inspector)
+                ForEach(issues, id: \.self) { issue in
+                    Text(ProSchema.label(issue, kind: .firestop)).foregroundStyle(.secondary)
+                }
+                if issues.isEmpty { Text("No missing fields in the preliminary check. This is not approval.") }
             }
             Section("Inspection status") {
                 Text("Draft only — acceptance is disabled until technical evidence validation and attachment support are complete.")
@@ -99,6 +126,9 @@ struct ProFireEntryEditor: View {
             }
         }
         .navigationTitle("Firestop \(entry.number)")
+    }
+    private func productBinding(_ key: String) -> Binding<String> {
+        Binding(get: { entry.values[key] ?? "" }, set: { ProFireEvidence.updateProduct(&entry, key: key, value: $0) })
     }
 }
 

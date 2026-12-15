@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test draft models and archive
         run: |
-          swiftc TarkastusPro/Models/ProDraft.swift TarkastusPro/Models/ProSchema.swift TarkastusPro/Storage/ProArchive.swift tests/ProDraftTests.swift -o "$RUNNER_TEMP/pro-tests"
+          swiftc TarkastusPro/Models/ProCatalog.swift TarkastusPro/Models/ProFireEvidence.swift TarkastusPro/Models/ProDraft.swift TarkastusPro/Models/ProSchema.swift TarkastusPro/Storage/ProArchive.swift tests/ProDraftTests.swift -o "$RUNNER_TEMP/pro-tests"
           "$RUNNER_TEMP/pro-tests"
       - run: brew install xcodegen
       - run: xcodegen generate
