@@ -429,6 +429,10 @@ struct ProConfirmedRemoval: ViewModifier {
     @EnvironmentObject private var premium: ProPremium
     @EnvironmentObject private var network: ProNetwork
     @State private var confirming = false
+    init(title: String, remove: @escaping () -> Void) {
+        self.title = title
+        self.remove = remove
+    }
     private var deleteLabel: String {
         let codes = ["fi","en","sv","nb","da","et","lv","lt","ru","de","fr","es","it","pl","nl","pt","cs","sk","hu","ro","bg","hr","sl","el","uk"]
         let labels = ["Poista","Delete","Ta bort","Slett","Slet","Kustuta","Dzēst","Pašalinti","Удалить","Löschen","Supprimer","Eliminar","Elimina","Usuń","Verwijderen","Eliminar","Odstranit","Odstrániť","Törlés","Șterge","Изтрий","Izbriši","Izbriši","Διαγραφή","Видалити"]
