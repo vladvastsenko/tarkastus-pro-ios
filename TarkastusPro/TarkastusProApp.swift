@@ -37,6 +37,16 @@ final class ProStore: ObservableObject {
         catch { self.error = error.localizedDescription; return false }
     }
 
+    func remove(_ id: UUID) {
+        guard available else { return }
+        var next = archive
+        do {
+            try next.remove(id)
+            try ProLocalState(version: 1, archive: next, preferences: preferences).save()
+            archive = next
+        } catch { self.error = error.localizedDescription }
+    }
+
     func save(_ draft: ProDraft) -> Bool {
         guard available else { return false }
         var next = archive
@@ -58,6 +68,13 @@ struct TarkastusProApp: App {
     @Environment(\.scenePhase) private var phase
     @AppStorage("appLanguage") private var language = "en"
     @State private var archiveQuery = ""
+    @State private var removingReport: ProDraft?
+    @State private var confirmReportRemoval = false
+    private var deleteLabel: String {
+        let codes = ["fi","en","sv","nb","da","et","lv","lt","ru","de","fr","es","it","pl","nl","pt","cs","sk","hu","ro","bg","hr","sl","el","uk"]
+        let labels = ["Poista","Delete","Ta bort","Slett","Slet","Kustuta","Dzēst","Pašalinti","Удалить","Löschen","Supprimer","Eliminar","Elimina","Usuń","Verwijderen","Eliminar","Odstranit","Odstrániť","Törlés","Șterge","Изтрий","Izbriši","Izbriši","Διαγραφή","Видалити"]
+        return labels[codes.firstIndex(of: language) ?? 1]
+    }
     var body: some Scene {
         WindowGroup {
             ProBiometricGate {
@@ -93,10 +110,22 @@ struct TarkastusProApp: App {
                                     Text(draft.site.isEmpty ? "Untitled site" : draft.site).font(.caption)
                                 }
                             }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) { removingReport = draft; confirmReportRemoval = true } label: {
+                                    Label(deleteLabel, systemImage: "trash")
+                                }.disabled(!store.archive.canRemove(draft.id))
+                            }
                         }
                     }
                 }
                 .searchable(text: $archiveQuery, prompt: Text(ProReportSearch.title(language)))
+                .confirmationDialog(deleteLabel + "?", isPresented: $confirmReportRemoval, titleVisibility: .visible) {
+                    Button(deleteLabel, role: .destructive) {
+                        if let draft = removingReport, premium.hasPremium || network.status == .online { store.remove(draft.id) }
+                        removingReport = nil
+                    }
+                    Button("Cancel", role: .cancel) { removingReport = nil }
+                } message: { Text(removingReport.map { ProL10n.title($0.kind) + " · " + $0.site } ?? "") }
                 .safeAreaInset(edge: .bottom) {
                     if ProAds.allowed(premium, network) && ads.ready { ProTestBanner().frame(width: 320, height: 50) }
                 }
