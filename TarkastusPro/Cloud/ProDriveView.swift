@@ -87,38 +87,40 @@ struct ProDriveView: View {
                     Text("A separate Pro iOS OAuth client and Premium configuration are required before connection is enabled.").font(.footnote)
                 }
             }
-            Section("Personal backups") {
-                Text("TarkastusPro_Private_iOS")
-                Text("Backups contain editable drafts, attachments and personal settings. They are not encrypted; keep them private.")
-                if premium.canUseLocalBackups {
-                    ProBackupScopePicker(scope: $exportScope, drafts: store.archive.drafts, language: language)
-                    if exportScope.isScoped {
-                        Text("A group copy includes its editable reports and dependencies, not global settings. Import adds reports without replacing existing data.").font(.caption)
+            if premium.canUseLocalBackups {
+                Section("Personal backups") {
+                    Text("TarkastusPro_Private_iOS")
+                    Text("Backups contain editable drafts, attachments and personal settings. They are not encrypted; keep them private.")
+                    if premium.canUseLocalBackups {
+                        ProBackupScopePicker(scope: $exportScope, drafts: store.archive.drafts, language: language)
+                        if exportScope.isScoped {
+                            Text("A group copy includes its editable reports and dependencies, not global settings. Import adds reports without replacing existing data.").font(.caption)
+                        }
+                        Text("In Files, choose On My iPhone, On My iPad, or your private Google Drive if available.").font(.caption)
                     }
-                    Text("In Files, choose On My iPhone, On My iPad, or your private Google Drive if available.").font(.caption)
-                }
-                Button("Export local backup") {
-                    do {
-                        document = ProBackupDocument(data: try backupData())
-                        exporting = true
-                    } catch { notice = error.localizedDescription }
-                }.disabled(!premium.canUseLocalBackups || !store.available || !store.preferencesAvailable)
-                if ProDriveConfig.enabled && premium.canUseDrive {
-                    Button("Save private backup to Drive") { backupConfirmation = true }
-                        .disabled(email.isEmpty || !store.available || !store.preferencesAvailable)
-                }
-                Button("Restore local backup") { importing = true }
-                    .disabled(!premium.canUseLocalBackups || !store.available || !store.preferencesAvailable || !binding.isEmpty)
-                if ProDriveConfig.enabled && premium.canUseDrive {
-                    Button("List private backups") { loadBackups() }.disabled(email.isEmpty)
-                    Picker("Backup", selection: $selectedBackup) {
-                        Text("Choose backup").tag("")
-                        ForEach(backups, id: \.id) { item in Text(item.name).tag(item.id) }
+                    Button("Export local backup") {
+                        do {
+                            document = ProBackupDocument(data: try backupData())
+                            exporting = true
+                        } catch { notice = error.localizedDescription }
+                    }.disabled(!premium.canUseLocalBackups || !store.available || !store.preferencesAvailable)
+                    if ProDriveConfig.enabled && premium.canUseDrive {
+                        Button("Save private backup to Drive") { backupConfirmation = true }
+                            .disabled(email.isEmpty || !store.available || !store.preferencesAvailable)
                     }
-                    Button("Restore selected backup") { downloadBackup() }
-                        .disabled(email.isEmpty || selectedBackup.isEmpty)
+                    Button("Restore local backup") { importing = true }
+                        .disabled(!premium.canUseLocalBackups || !store.available || !store.preferencesAvailable || !binding.isEmpty)
+                    if ProDriveConfig.enabled && premium.canUseDrive {
+                        Button("List private backups") { loadBackups() }.disabled(email.isEmpty)
+                        Picker("Backup", selection: $selectedBackup) {
+                            Text("Choose backup").tag("")
+                            ForEach(backups, id: \.id) { item in Text(item.name).tag(item.id) }
+                        }
+                        Button("Restore selected backup") { downloadBackup() }
+                            .disabled(email.isEmpty || selectedBackup.isEmpty)
+                    }
+                    Text("Full restore requires an empty report archive. Group import never overwrites existing reports or settings.").font(.caption)
                 }
-                Text("Full restore requires an empty report archive. Group import never overwrites existing reports or settings.").font(.caption)
             }
             if busy { ProgressView() }
             if !notice.isEmpty { Text(notice).font(.footnote) }

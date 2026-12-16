@@ -20,6 +20,17 @@ final class PDFStabilityTests: XCTestCase {
         }
         let observations = tokens.map { $0 + " checked observation" }.joined(separator: "\n") + "\nENDZEBRA"
         draft.projectFields = ["Title":"TITLEZEBRA","Content":observations,"EMPTYKEYZEBRA":" ","ZEROZEBRA":"0"]
+        var profile = ProProfile()
+        profile.header = "FIRSTHEADERZEBRA"
+        profile.footer = "LASTFOOTERZEBRA"
+        profile.phone = "HIDDENPHONEZEBRA"
+        draft.profileSnapshot = profile
+        var options = ProPDFOptions()
+        options.showHeader = true
+        options.showFooter = true
+        options.setPlacement(ProPDFPlacement(right: true, bottom: false, pages: .first), for: "header")
+        options.setPlacement(ProPDFPlacement(right: false, bottom: true, pages: .last), for: "footer")
+        draft.pdfOptions = options
         let data=try ProDraftPDF.render(draft,sources:[],finalizedRecord:false)
         let pdf=try XCTUnwrap(PDFDocument(data:data))
         let text=try XCTUnwrap(pdf.string)
@@ -30,6 +41,12 @@ final class PDFStabilityTests: XCTestCase {
         print("Pro PDF pages: \(pdf.pageCount), extracted text length: \(text.count), sample: \(text.prefix(300))")
         XCTAssertGreaterThan(text.trimmingCharacters(in:.whitespacesAndNewlines).count,100)
         XCTAssertGreaterThan(pdf.pageCount,1)
+        for index in 0..<pdf.pageCount {
+            let pageText = try XCTUnwrap(pdf.page(at: index)?.string).filter { !$0.isWhitespace }
+            XCTAssertEqual(pageText.contains("FIRSTHEADERZEBRA"), index == 0)
+            XCTAssertEqual(pageText.contains("LASTFOOTERZEBRA"), index == pdf.pageCount - 1)
+            XCTAssertFalse(pageText.contains("HIDDENPHONEZEBRA"))
+        }
         let compact = String(text.filter { !$0.isWhitespace })
         for word in ["Кирпич", "Проверка", "Ελληνικά", "Šķūnis"] {
             XCTAssertTrue(compact.precomposedStringWithCanonicalMapping.contains(word), "Multilingual PDF text lost: " + word)
