@@ -38,6 +38,9 @@ struct ProDriveView: View {
     @EnvironmentObject private var store: ProStore
     @EnvironmentObject private var premium: ProPremium
     @AppStorage("proCompanyBindingV1") private var binding = Data()
+    @AppStorage("appLanguage") private var language = "en"
+    @State private var exportScope = ProReportGroupScope.all
+    @State private var pendingScoped = false
     @State private var email = ""
     @State private var folderInput = ""
     @State private var folder: DriveClient.SharedFolder?
@@ -87,6 +90,13 @@ struct ProDriveView: View {
             Section("Personal backups") {
                 Text("TarkastusPro_Private_iOS")
                 Text("Backups contain editable drafts, attachments and personal settings. They are not encrypted; keep them private.")
+                if premium.canUseLocalBackups {
+                    ProBackupScopePicker(scope: $exportScope, drafts: store.archive.drafts, language: language)
+                    if exportScope.isScoped {
+                        Text("A group copy includes its editable reports and dependencies, not global settings. Import adds reports without replacing existing data.").font(.caption)
+                    }
+                    Text("In Files, choose On My iPhone, On My iPad, or your private Google Drive if available.").font(.caption)
+                }
                 Button("Export local backup") {
                     do {
                         document = ProBackupDocument(data: try backupData())
@@ -98,7 +108,7 @@ struct ProDriveView: View {
                         .disabled(email.isEmpty || !store.available || !store.preferencesAvailable)
                 }
                 Button("Restore local backup") { importing = true }
-                    .disabled(!premium.canUseLocalBackups || !store.available || !store.preferencesAvailable || !store.archive.drafts.isEmpty || !binding.isEmpty)
+                    .disabled(!premium.canUseLocalBackups || !store.available || !store.preferencesAvailable || !binding.isEmpty)
                 if ProDriveConfig.enabled && premium.canUseDrive {
                     Button("List private backups") { loadBackups() }.disabled(email.isEmpty)
                     Picker("Backup", selection: $selectedBackup) {
@@ -106,9 +116,9 @@ struct ProDriveView: View {
                         ForEach(backups, id: \.id) { item in Text(item.name).tag(item.id) }
                     }
                     Button("Restore selected backup") { downloadBackup() }
-                        .disabled(email.isEmpty || selectedBackup.isEmpty || !store.archive.drafts.isEmpty)
+                        .disabled(email.isEmpty || selectedBackup.isEmpty)
                 }
-                Text("Restore requires an empty report archive. Existing reports are never replaced.").font(.caption)
+                Text("Full restore requires an empty report archive. Group import never overwrites existing reports or settings.").font(.caption)
             }
             if busy { ProgressView() }
             if !notice.isEmpty { Text(notice).font(.footnote) }
@@ -131,14 +141,18 @@ struct ProDriveView: View {
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? -1
                 guard size > 0, size <= ProPrivateBackup.maxBytes else { throw CocoaError(.fileReadTooLarge) }
                 let bytes = try Data(contentsOf: url)
-                _ = try ProPrivateBackup.read(bytes)
+                let checked = try ProPrivateBackup.read(bytes)
+                guard checked.group != nil || store.archive.drafts.isEmpty else { throw DriveError.invalidName }
+                pendingScoped = checked.group != nil
                 pendingRestore = bytes; pendingCompany = nil; confirmRestore = true
             } catch { notice = error.localizedDescription }
         }
-        .confirmationDialog("Restore backup into this empty archive?", isPresented: $confirmRestore, titleVisibility: .visible) {
-            Button("Restore") { applyRestore() }
-            Button("Cancel", role: .cancel) { pendingRestore = nil; pendingCompany = nil }
-        } message: { Text("Current personal settings will be saved in a recovery copy before restoration.") }
+        .confirmationDialog(pendingScoped ? "Import reports from this group copy?" : "Restore backup into this empty archive?", isPresented: $confirmRestore, titleVisibility: .visible) {
+            Button(pendingScoped ? "Import group" : "Restore") { applyRestore() }
+            Button("Cancel", role: .cancel) { pendingRestore = nil; pendingCompany = nil; pendingScoped = false }
+        } message: {
+            Text(pendingScoped ? "Existing reports and settings will not be overwritten." : "Current personal settings will be saved in a recovery copy before restoration.")
+        }
         .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "TarkastusPro-iOS-" + UUID().uuidString) { result in
             switch result {
             case .success: notice = "Local backup saved."
@@ -150,7 +164,7 @@ struct ProDriveView: View {
 
     private func backupData() throws -> Data {
         guard premium.canUseLocalBackups, store.available, store.preferencesAvailable else { throw CocoaError(.fileReadCorruptFile) }
-        let data = try ProPrivateBackup.create(archive: store.archive, preferences: store.preferences)
+        let data = try ProPrivateBackup.create(archive: store.archive, preferences: store.preferences, scope: exportScope)
         _ = try ProPrivateBackup.read(data)
         return data
     }
@@ -247,15 +261,28 @@ struct ProDriveView: View {
                 guard let bound, bound.folder == envelope.company?.folder, bound.identity == identity else { throw DriveError.invalidName }
             }
             if let company = envelope.company { try await client.excludePrivateBackupFolder(company.folder) }
-            _ = try ProPrivateBackup.read(envelope.payload)
+            let checked = try ProPrivateBackup.read(envelope.payload)
+            guard checked.group != nil || store.archive.drafts.isEmpty else { throw DriveError.invalidName }
+            pendingScoped = checked.group != nil
             pendingRestore = envelope.payload; pendingCompany = envelope.company; confirmRestore = true
         }
     }
     private func applyRestore() {
         guard premium.canUseLocalBackups, let data = pendingRestore else { return }
         let previous = binding
-        defer { pendingRestore = nil; pendingCompany = nil }
+        defer { pendingRestore = nil; pendingCompany = nil; pendingScoped = false }
         do {
+            let checked = try ProPrivateBackup.read(data)
+            if checked.group != nil {
+                if let company = pendingCompany {
+                    guard premium.canUseDrive, ProDriveConfig.enabled,
+                          GIDSignIn.sharedInstance.currentUser?.userID == company.identity else { throw DriveError.invalidName }
+                    try ProCompanyBinding.validate(existing: binding, identity: company.identity, folder: company.folder)
+                } else if !binding.isEmpty { throw DriveError.invalidName }
+                try store.restoreBackup(data)
+                notice = "Group imported. Existing reports and settings were preserved."
+                return
+            }
             guard store.archive.drafts.isEmpty else { throw DriveError.invalidName }
             if let company = pendingCompany {
                 guard premium.canUseDrive, ProDriveConfig.enabled,

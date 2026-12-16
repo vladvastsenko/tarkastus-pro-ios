@@ -32,7 +32,7 @@ enum ProPDFExchangePolicy {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         var stem = ""
         for character in cleaned {
-            if stem.utf8.count + String(character).utf8.count > 180 { break }
+            if stem.utf8.count + String(character).utf8.count > 229 { break }
             stem.append(character)
         }
         if !isPDF(stem + ".pdf") { stem = "PDF_" + stem }
@@ -41,7 +41,7 @@ enum ProPDFExchangePolicy {
         defer { try? fm.removeItem(at: temporary) }
         try data.write(to: temporary, options: .atomic)
         for version in 1...10_000 {
-            let suffix = version == 1 ? "" : "_\(version)"
+            let suffix = version == 1 ? "" : " (\(version))"
             let target = directory.appendingPathComponent(stem + suffix + ".pdf")
             if fm.fileExists(atPath: target.path) { continue }
             do {
