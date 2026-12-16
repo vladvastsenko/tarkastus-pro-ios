@@ -11,6 +11,11 @@ struct ProSettingsView: View {
     var body: some View {
         Form {
             NavigationLink { ProUserGuide(language: language) } label: { Label(ProUserGuide.title(language), systemImage: "book") }
+            NavigationLink {
+                Form { ProPDFOptionsForm(options: $preferences.pdf) }
+                    .navigationTitle("PDF layout")
+            } label: { Label(language == "ru" ? "Оформление PDF" : "PDF layout", systemImage: "doc.text") }
+                .accessibilityIdentifier("default-pdf-layout")
             Section("Language") { ProLanguageSettingsPicker() }
             Section("Security") { ProBiometricSetting() }
             Section("Subscription") {
@@ -38,7 +43,6 @@ struct ProSettingsView: View {
                 Text("Signature")
                 ProEvidenceEditor(files: Binding(get: { preferences.profile.signature.map { [$0] } }, set: { preferences.profile.signature = $0?.last }), kinds: [.signature])
             }
-            ProPDFOptionsForm(options: $preferences.pdf)
             Section {
                 Text("Settings are copied into new reports. Changing your profile does not modify existing reports.").font(.footnote)
             }

@@ -70,12 +70,27 @@ enum ProFinalExport {
         case .firestop, .moisture: title = ProTechnicalLanguage.label("title",kind:draft.kind,language:draft.pdfLanguage)
         default: title = ProL10n.title(draft.kind,language:draft.pdfLanguage)
         }
-        let date = DateFormatter()
-        date.locale = Locale(identifier:"en_US_POSIX")
-        date.calendar = Calendar(identifier:.gregorian)
-        date.dateFormat = "yyyy-MM-dd"
-        return [draft.site, title, date.string(from:draft.createdAt)].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        // The current iOS format has one editable site field and no separate
+        // object clarification. Do not invent a project ID/address or take it
+        // from the customer name: use the user-entered site verbatim after sanitizing.
+        let control = filenamePart(title)
+        let object = filenamePart(draft.site)
+        return [control.isEmpty ? "Report" : control, object]
             .filter { !$0.isEmpty }.joined(separator: "_")
+    }
+    private static func filenamePart(_ value: String) -> String {
+        let safe = value.replacingOccurrences(of: #"[/\\:*?"<>|\p{Cntrl}]+"#, with: "_", options: .regularExpression)
+        let edges = CharacterSet(charactersIn: "_. ")
+        let trimmed = safe.split(whereSeparator: \.isWhitespace).joined(separator: " ").trimmingCharacters(in: edges)
+        var clipped = ""
+        var byteCount = 0
+        for character in trimmed {
+            let width = String(character).utf8.count
+            if byteCount + width > 114 { break }
+            clipped.append(character)
+            byteCount += width
+        }
+        return clipped.trimmingCharacters(in: edges)
     }
     static func validate(_ draft: ProDraft, sources: [ProDraft] = []) throws {
         let missing = issues(draft, sources: sources)

@@ -1,6 +1,7 @@
 import SwiftUI
 import PDFKit
 import UniformTypeIdentifiers
+import UIKit
 
 struct ProDraftEditor: View {
     @AppStorage("appLanguage") private var language = "en"
@@ -19,13 +20,21 @@ struct ProDraftEditor: View {
     @State private var confirmFinalExport = false
     @State private var confirmReview = false
     @State private var finalURL: URL?
+    @State private var sharingReport: ProFinishedPDFShare?
     @State private var lastPersistedDraft: ProDraft?
+    @State private var sourcesGrouped = false
+
+    private var collectionCandidates: [ProDraft] {
+        store.archive.drafts.filter { $0.id != draft.id && $0.kind != .finalReport }
+    }
 
     var body: some View {
         Form {
             Section("Project") {
                 TextField("Customer", text: $draft.customer)
-                TextField("Site", text: $draft.site).accessibilityIdentifier("report-site-field")
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("report-client-field")
+                TextField("Site", text: $draft.site)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("report-site-field")
                 TextField("Inspector", text: $draft.inspector)
                 TextField("Notes", text: $draft.notes, axis: .vertical)
             }
@@ -81,19 +90,28 @@ struct ProDraftEditor: View {
             case .finalReport:
                 Section("Source drafts") {
                     Text("Select reviewed documents for this exact site. Confirm source versions before reviewing the collection.").font(.footnote)
-                    ForEach(store.archive.drafts.filter { $0.id != draft.id && $0.kind != .finalReport }) { source in
-                        Toggle(ProL10n.title(source.kind) + " · " + source.site, isOn: Binding(
+                    ProGroupedReports(drafts: collectionCandidates, language: language, grouped: $sourcesGrouped) { source in
+                        Toggle(ProL10n.title(source.kind) + " · " + (ProReportGroups.label(source.customer) ?? ProGroupWords.text(.noClient, language)) + " / " + source.site, isOn: Binding(
                             get: { draft.sourceReportIDs.contains(source.id) },
                             set: { selected in
+                                guard !selected || ProReportGroups.newSourceMatches(source, target: draft) else { return }
                                 draft.sourceReportIDs.removeAll { $0 == source.id }
                                 draft.collectionSources = nil
                                 draft.review = nil
                                 if selected { draft.sourceReportIDs.append(source.id) }
                             }
                         ))
+                        .disabled(!draft.sourceReportIDs.contains(source.id) && !ProReportGroups.newSourceMatches(source, target: draft))
+                        .accessibilityIdentifier("source-report-" + source.id.uuidString)
                     }
                     Button("Confirm source versions") {
                         do {
+                            guard collectionCandidates.filter({ draft.sourceReportIDs.contains($0.id) }).allSatisfy({
+                                ProReportGroups.newSourceMatches($0, target: draft)
+                            }) else {
+                                previewError = "Each new source selection must match the client and site."
+                                return
+                            }
                             draft.collectionSources = try ProCollection.select(draft, sources: store.archive.drafts)
                             draft.review = nil
                         } catch { previewError = error.localizedDescription }
@@ -148,9 +166,16 @@ struct ProDraftEditor: View {
                     Text("Save the documented observations, not an automatic technical approval. A handwritten signature is included only after review of this version.").font(.footnote)
                     let issues = ProFinalExport.issues(draft, sources: store.archive.drafts)
                     ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in Text(issue).font(.caption).foregroundStyle(.secondary) }
-                    Button("Save finished PDF") { confirmFinalExport = true }
+                    Button(language == "ru" ? "Готовый PDF" : "Finished PDF options") { confirmFinalExport = true }
+                        .accessibilityIdentifier("finished-pdf-options")
                         .disabled(!store.available || !issues.isEmpty)
-                    if let finalURL { ShareLink(item: finalURL) }
+                    if let finalURL {
+                        NavigationLink(language == "ru" ? "Открыть сохранённый PDF" : "Open saved PDF") {
+                            if let document = PDFDocument(url: finalURL), !document.isLocked {
+                                ProPDFView(document: document).navigationTitle(finalURL.lastPathComponent)
+                            } else { Text("Unreadable PDF") }
+                        }
+                    }
                 }
             Section("Report attachments") {
                 ProEvidenceEditor(files: $draft.evidenceFiles, kinds: [.photo, .plan, .signature])
@@ -170,10 +195,18 @@ struct ProDraftEditor: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { Text("You are confirming your review of the recorded content, not an automatic technical approval. Any change to the report or its files invalidates this confirmation.") }
-        .confirmationDialog("Save finished PDF?", isPresented: $confirmFinalExport, titleVisibility: .visible) {
-            Button("Save PDF") { finalize() }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("The document will be added to the shared PDF archive. Existing PDF files will not be overwritten. Google Drive transfer still requires a separate synchronization.") }
+        .confirmationDialog(language == "ru" ? "Готовый отчёт" : "Finished report", isPresented: $confirmFinalExport, titleVisibility: .visible) {
+            Button(language == "ru" ? "Сохранить PDF" : "Save PDF") { finalize(share: false) }
+            Button(language == "ru" ? "Поделиться отчётом" : "Share report") { finalize(share: true) }
+            Button(language == "ru" ? "Отмена" : "Cancel", role: .cancel) {}
+        } message: {
+            Text(language == "ru"
+                 ? "Сохранение создаёт копию в архиве на устройстве. Google Drive работает отдельно."
+                 : "Save keeps a copy in the app archive on this device. Google Drive is separate.")
+        }
+        .sheet(item: $sharingReport, onDismiss: { sharingReport = nil }) { share in
+            ProFinishedShareSheet(share: share) { sharingReport = nil }
+        }
         .fileExporter(isPresented: $exportingDraft, document: exportDocument, contentType: .pdf, defaultFilename: exportName) { result in
             switch result {
             case .success: exportNotice = "Draft PDF saved."
@@ -210,18 +243,40 @@ struct ProDraftEditor: View {
         .toolbar { Button("Save draft") { if store.save(draft) { dismiss() } }.disabled(!store.available) }
     }
 
-    private func finalize() {
+    private func finalize(share: Bool) {
         do {
             guard premium.hasPremium || network.status == .online else { throw CocoaError(.fileWriteUnknown) }
             try ProFinalExport.validate(draft, sources: store.archive.drafts)
             let data = try ProDraftPDF.render(draft, sources: store.archive.drafts, finalizedRecord: true)
             guard let pdf = PDFDocument(data: data), !pdf.isLocked, pdf.pageCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
+            if share {
+                sharingReport = try ProFinishedPDFShare.stage(data, name: ProFinalExport.name(draft))
+                return
+            }
             guard store.save(draft) else { throw CocoaError(.fileWriteUnknown) }
             let root = try ProSharedPDFArchive.directory()
             finalURL = try ProPDFExchangePolicy.storeSnapshot(data, name: ProFinalExport.name(draft), directory: root)
             ads.recordExport(premium: premium, network: network)
             exportNotice = "Finished PDF saved."
         } catch { previewError = error.localizedDescription }
+    }
+}
+
+private struct ProFinishedShareSheet: UIViewControllerRepresentable {
+    let share: ProFinishedPDFShare
+    let close: () -> Void
+    func makeCoordinator() -> ProFinishedPDFShare { share }
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(activityItems: [share.url], applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, _ in
+            share.cleanUp()
+            DispatchQueue.main.async { close() }
+        }
+        return controller
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+    static func dismantleUIViewController(_ controller: UIActivityViewController, coordinator: ProFinishedPDFShare) {
+        coordinator.cleanUp()
     }
 }
 
@@ -253,24 +308,28 @@ struct ProFireEntryEditor: View {
         Form {
             Section("Product") {
                 TextField("Manufacturer", text: productBinding("manufacturer"))
-                Menu("Choose manufacturer") {
-                    ForEach(ProCatalog.fireProducts.keys.sorted(), id: \.self) { name in
-                        Button(name) {
-                            guard premium.hasPremium, ProCatalog.fireProducts.keys.contains(name) else { return }
-                            ProFireEvidence.updateProduct(&entry, key: "manufacturer", value: name)
+                if premium.hasPremium {
+                    Menu("Choose manufacturer") {
+                        ForEach(ProCatalog.fireProducts.keys.sorted(), id: \.self) { name in
+                            Button(name) {
+                                guard premium.hasPremium, ProCatalog.fireProducts.keys.contains(name) else { return }
+                                ProFireEvidence.updateProduct(&entry, key: "manufacturer", value: name)
+                            }
                         }
-                    }
-                }.disabled(!premium.hasPremium)
+                    }.disabled(!premium.hasPremium)
+                }
                 TextField("Product / system", text: productBinding("product"))
-                Menu("Choose product") {
-                    ForEach(ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? [], id: \.self) { name in
-                        Button(name) {
-                            guard premium.hasPremium,
-                                  (ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? []).contains(name) else { return }
-                            ProFireEvidence.updateProduct(&entry, key: "product", value: name)
+                if premium.hasPremium {
+                    Menu("Choose product") {
+                        ForEach(ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? [], id: \.self) { name in
+                            Button(name) {
+                                guard premium.hasPremium,
+                                      (ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? []).contains(name) else { return }
+                                ProFireEvidence.updateProduct(&entry, key: "product", value: name)
+                            }
                         }
-                    }
-                }.disabled(!premium.hasPremium || (ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? []).isEmpty)
+                    }.disabled(!premium.hasPremium || (ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? []).isEmpty)
+                }
                 if !premium.hasPremium { Label("Premium", systemImage: "crown") }
                 Text("Changing a product clears its previous evidence references.").font(.footnote)
             }

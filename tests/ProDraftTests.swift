@@ -199,6 +199,76 @@ struct ProDraftTests {
         precondition(afterConflict.archive.drafts.isEmpty)
         let preserved = try Data(contentsOf: conflictEvidence.appendingPathComponent(attachment.fileName))
         precondition(preserved == Data([4, 3, 2, 1]))
+        do { // Isolate scoped-backup fixtures from legacy archive tests.
+            var legacy = ProDraft(kind: .firestop)
+            legacy.customer = "\n\t"
+            legacy.site = ""
+            var groupedA = ProDraft(kind: .waterproofing)
+            groupedA.customer = " Client A "
+            groupedA.site = "Same object"
+            groupedA.evidenceFiles = [attachment]
+            var groupedB = ProDraft(kind: .moisture)
+            groupedB.customer = "Client B"
+            groupedB.site = "Same object"
+            var caseDistinct = ProDraft(kind: .freeform)
+            caseDistinct.customer = "client a"
+            caseDistinct.site = "Same object"
+            var collection = ProDraft(kind: .finalReport)
+            collection.customer = "Client A"
+            collection.site = "Same object"
+            collection.sourceReportIDs = [groupedA.id]
+            let allReports = ProArchive(drafts: [collection, groupedA, groupedB, caseDistinct, legacy])
+            let folders = ProReportGroups.folders(allReports.drafts)
+            precondition(folders.count == 4 && folders.last?.name == nil && folders.last?.objects.first?.name == nil)
+            precondition(folders.first(where: { $0.name == "Client A" })?.objects.first?.drafts.map(\.id) == [collection.id, groupedA.id])
+            precondition(ProReportGroups.newSourceMatches(groupedA, target: collection))
+            precondition(!ProReportGroups.newSourceMatches(groupedB, target: collection))
+            precondition(!ProReportGroups.newSourceMatches(caseDistinct, target: collection))
+            precondition(!ProReportGroups.newSourceMatches(legacy, target: collection))
+            let scope = ProReportGroupScope.object(client: "Client A", site: "Same object")
+            let bytes = try ProPrivateBackup.create(archive: allReports, preferences: ProPreferences(), root: photoRoot, scope: scope)
+            let scoped = try ProPrivateBackup.read(bytes)
+            precondition(scoped.version == 2 && scoped.group?.scope == scope)
+            precondition(scoped.archive.drafts.map(\.id) == [collection.id, groupedA.id])
+            precondition(scoped.attachments.map { $0.item } == [attachment])
+            precondition(collection.sourceReportIDs == [groupedA.id])
+            let mergeRoot = directory.appendingPathComponent("merge-group")
+            var privatePreferences = ProPreferences()
+            privatePreferences.profile.firstName = "Existing inspector"
+            let original = ProLocalState(version: 1, archive: ProArchive(drafts: [legacy]), preferences: privatePreferences)
+            try original.save(root: mergeRoot)
+            let merged = try ProLocalState.restore(bytes, current: original, root: mergeRoot)
+            precondition(merged.archive.drafts.map(\.id) == [legacy.id, collection.id, groupedA.id])
+            precondition(merged.preferences == privatePreferences)
+            let repeated = try ProLocalState.restore(bytes, current: merged, root: mergeRoot)
+            precondition(repeated.archive.drafts == merged.archive.drafts)
+            var conflicting = groupedA
+            conflicting.notes = "Do not replace this edit"
+            let divergent = ProLocalState(version: 1, archive: ProArchive(drafts: [conflicting]), preferences: privatePreferences)
+            let divergentRoot = directory.appendingPathComponent("merge-divergent")
+            try divergent.save(root: divergentRoot)
+            do {
+                _ = try ProLocalState.restore(bytes, current: divergent, root: divergentRoot)
+                fatalError("Conflicting report replaced during group import")
+            } catch { }
+            let convergent = try ProLocalState.load(root: divergentRoot)
+            precondition(convergent.archive.drafts == [conflicting] && convergent.preferences == privatePreferences)
+            var crossGroup = collection
+            crossGroup.sourceReportIDs.append(groupedB.id)
+            do {
+                _ = try ProPrivateBackup.create(archive: ProArchive(drafts: [crossGroup, groupedA, groupedB]), preferences: ProPreferences(), root: photoRoot, scope: scope)
+                fatalError("A private group copy included another client's report")
+            } catch { }
+            let crossGroupFull = try ProPrivateBackup.create(archive: ProArchive(drafts: [crossGroup, groupedA, groupedB]), preferences: ProPreferences(), root: photoRoot)
+            let full = try ProPrivateBackup.read(crossGroupFull)
+            precondition(full.version == 1 && full.archive.drafts.map(\.id) == [crossGroup.id, groupedA.id, groupedB.id])
+            var broken = collection
+            broken.sourceReportIDs.append(UUID())
+            do {
+                _ = try ProPrivateBackup.create(archive: ProArchive(drafts: [broken, groupedA, groupedB]), preferences: ProPreferences(), root: photoRoot, scope: scope)
+                fatalError("Export accepted dangling dependency")
+            } catch { }
+        }
         precondition(ProMoistureMath.gravimetric(wet: "105,5", dry: "100") == "5.5")
         precondition(ProMoistureMath.gravimetric(wet: "1", dry: "0") == nil)
         precondition(ProMoistureMath.gravimetric(wet: "9", dry: "10") == nil)
@@ -236,7 +306,27 @@ struct ProDraftTests {
         free.site = "Site A"
         free.projectFields = ["Title": "Report", "Content": "Document text"]
         precondition(ProFinalExport.eligible(free))
-        precondition(ProFinalExport.name(free).hasPrefix("Site A_Report_"))
+        precondition(ProFinalExport.name(free) == "Report_Site A")
+        do {
+            let sorts: [(ProReportKind, String)] = [
+                (.waterproofing, "Waterproofing inspection"),
+                (.firestop, "Firestop report"),
+                (.moisture, "Moisture report"),
+                (.freeform, "Custom control")
+            ]
+            for (kind, title) in sorts {
+                var report = ProDraft(kind: kind)
+                report.site = "  Unit A / 2  "
+                report.projectFields["Title"] = "Custom control"
+                precondition(ProFinalExport.name(report) == title + "_Unit A _ 2")
+            }
+            var emptyObject = ProDraft(kind: .freeform)
+            emptyObject.projectFields["Title"] = "  . /  "
+            precondition(ProFinalExport.name(emptyObject) == "Report")
+            emptyObject.projectFields["Title"] = String(repeating: "ä", count: 160)
+            emptyObject.site = String(repeating: "ö", count: 160)
+            precondition(ProFinalExport.name(emptyObject).utf8.count == 229)
+        }
         precondition(ProPDFContent.field("Notes"," \n ") == nil)
         precondition(ProPDFContent.field("Value","0") == "Value: 0")
         precondition(!ProPDFContent.material(ProMaterialEntry()))
@@ -255,9 +345,20 @@ struct ProDraftTests {
         precondition(!ProFinalExport.eligible(free))
         let exportRoot = directory.appendingPathComponent("export")
         try FileManager.default.createDirectory(at: exportRoot, withIntermediateDirectories: true)
+        let legacy = exportRoot.appendingPathComponent("Site A_Report_2026-01-03.pdf")
+        let legacyBytes = Data("%PDF-legacy".utf8)
+        try legacyBytes.write(to: legacy)
         let first = try ProPDFExchangePolicy.storeSnapshot(Data("%PDF-test-one".utf8), name: "Report_Site A", directory: exportRoot)
         let second = try ProPDFExchangePolicy.storeSnapshot(Data("%PDF-test-two".utf8), name: "Report_Site A", directory: exportRoot)
-        precondition(first.lastPathComponent == "Report_Site A.pdf" && second.lastPathComponent == "Report_Site A_2.pdf")
+        precondition(first.lastPathComponent == "Report_Site A.pdf" && second.lastPathComponent == "Report_Site A (2).pdf")
+        let bytesFromFirst = try Data(contentsOf: first)
+        let bytesFromSecond = try Data(contentsOf: second)
+        precondition(bytesFromFirst == Data("%PDF-test-one".utf8))
+        precondition(bytesFromSecond == Data("%PDF-test-two".utf8))
+        let third = try ProPDFExchangePolicy.storeSnapshot(Data("%PDF-test-three".utf8), name: "Report_Site A", directory: exportRoot)
+        precondition(third.lastPathComponent == "Report_Site A (3).pdf")
+        let legacyAfter = try Data(contentsOf: legacy)
+        precondition(legacyAfter == legacyBytes)
         let originalPDF = try Data(contentsOf: first)
         precondition(originalPDF == Data("%PDF-test-one".utf8))
         var reviewDraft = ProDraft(kind: .firestop)
@@ -313,6 +414,8 @@ struct ProDraftTests {
         sourceRecord.review = try ProReviewPolicy.confirm(sourceRecord, root: evidenceDir)
         var collection = ProDraft(kind: .finalReport)
         collection.site = "Site A"
+        let combinedTitle = ProL10n.title(.finalReport, language: collection.pdfLanguage)
+        precondition(ProFinalExport.name(collection) == combinedTitle + "_Site A")
         collection.inspector = "Inspector"
         collection.sourceReportIDs = [sourceRecord.id]
         collection.collectionSources = try ProCollection.select(collection, sources: [sourceRecord], root: evidenceDir)

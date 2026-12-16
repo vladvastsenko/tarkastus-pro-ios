@@ -48,26 +48,30 @@ struct ProMaterialEditor: View {
             TextField("Manufacturer", text: Binding(get: { material.manufacturer }, set: { name in
                 if material.manufacturer != name { material.manufacturer = name; material.product = ""; material.batch = "" }
             }))
-            Menu("Choose manufacturer") {
-                ForEach(allowedManufacturers, id: \.self) { name in
-                    Button(name) {
-                        guard premium.hasPremium, allowedManufacturers.contains(name) else { return }
-                        material.manufacturer = name; material.product = ""; material.batch = ""
+            if premium.hasPremium {
+                Menu("Choose manufacturer") {
+                    ForEach(allowedManufacturers, id: \.self) { name in
+                        Button(name) {
+                            guard premium.hasPremium, allowedManufacturers.contains(name) else { return }
+                            material.manufacturer = name; material.product = ""; material.batch = ""
+                        }
                     }
-                }
-            }.disabled(!premium.hasPremium || allowedManufacturers.isEmpty)
+                }.disabled(!premium.hasPremium || allowedManufacturers.isEmpty)
+            }
             TextField("Product", text: Binding(get: { material.product }, set: { name in
                 if material.product != name { material.product = name; material.batch = "" }
             }))
-            Menu("Choose product") {
-                ForEach(ProCatalog.products(for: material.category, manufacturer: material.manufacturer), id: \.self) { name in
-                    Button(name) {
-                        guard premium.hasPremium, familyAllowed,
-                              ProCatalog.products(for: material.category, manufacturer: material.manufacturer).contains(name) else { return }
-                        material.product = name; material.batch = ""
+            if premium.hasPremium {
+                Menu("Choose product") {
+                    ForEach(ProCatalog.products(for: material.category, manufacturer: material.manufacturer), id: \.self) { name in
+                        Button(name) {
+                            guard premium.hasPremium, familyAllowed,
+                                  ProCatalog.products(for: material.category, manufacturer: material.manufacturer).contains(name) else { return }
+                            material.product = name; material.batch = ""
+                        }
                     }
-                }
-            }.disabled(!premium.hasPremium || !familyAllowed || ProCatalog.products(for: material.category, manufacturer: material.manufacturer).isEmpty)
+                }.disabled(!premium.hasPremium || !familyAllowed || ProCatalog.products(for: material.category, manufacturer: material.manufacturer).isEmpty)
+            }
             if !premium.hasPremium { Label("Premium", systemImage: "crown") }
             if !familyAllowed && ProMaterialFamily.categories.contains(material.category) {
                 Label("Verify waterproofing system compatibility", systemImage: "exclamationmark.triangle")
