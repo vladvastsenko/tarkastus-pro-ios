@@ -37,7 +37,32 @@ struct ProProfile: Codable, Equatable {
     }
 }
 
+enum ProPDFPages: String, Codable, CaseIterable {
+    case all, first, last
+    func visible(_ page: Int, _ total: Int) -> Bool {
+        self == .all || (self == .first && page == 1) || (self == .last && page == total)
+    }
+}
+struct ProPDFPlacement: Codable, Equatable {
+    var right = false
+    var bottom = false
+    var pages: ProPDFPages = .first
+}
 struct ProPDFOptions: Codable, Equatable {
+    // Missing placement preserves the original report-body/fixed-header layout.
+    var placements: [String:ProPDFPlacement]? = nil
+    static let placementFields = ProProfile.fields + ["header","footer","logo","signature"]
+    static func defaultPlacement(_ field: String) -> ProPDFPlacement {
+        ProPDFPlacement(right: field == "logo" || field == "signature",
+                        bottom: field == "footer" || field == "signature",
+                        pages: field == "signature" ? .last : ["header","footer","logo"].contains(field) ? .all : .first)
+    }
+    mutating func setPlacement(_ placement: ProPDFPlacement?, for field: String) {
+        guard Self.placementFields.contains(field) else { return }
+        var values = placements ?? [:]
+        values[field] = placement
+        placements = values.isEmpty ? nil : values
+    }
     var photosPerPage = 9
     var paper = "A4"
     var visibleFields: Set<String> = []

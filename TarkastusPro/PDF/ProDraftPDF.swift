@@ -23,7 +23,54 @@ enum ProDraftPDF {
         let options = draft.pdfOptions ?? ProPDFOptions()
         let profile = draft.profileSnapshot ?? ProProfile()
         let page = CGRect(x: 0, y: 0, width: options.isA3 ? 842 : 595, height: options.isA3 ? 1191 : 842)
-        let content = CGRect(x: 36, y: 100, width: page.width - 72, height: page.height - 172)
+        let baseContent = CGRect(x: 36, y: 100, width: page.width - 72, height: page.height - 172)
+        let columnWidth = (baseContent.width - 16) / 2
+        let bandFont = UIFont.systemFont(ofSize: 10)
+        struct BandItem {
+            let placement: ProPDFPlacement
+            let text: String
+            let image: UIImage?
+            let height: CGFloat
+        }
+        var bands: [BandItem] = []
+        func addBand(_ key: String, _ text: String = "", _ attachment: ProAttachment? = nil, signature: Bool = false) throws {
+            guard let placement = options.placements?[key] else { return }
+            var image: UIImage?
+            if let attachment {
+                guard let original = UIImage(data: try ProAttachmentStore.read(attachment)), original.size.width > 0, original.size.height > 0 else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                if signature {
+                    guard let cg = original.cgImage else { throw CocoaError(.fileReadCorruptFile) }
+                    image = UIImage(cgImage:try SignatureRaster.whiteBackground(cg),scale:original.scale,orientation:original.imageOrientation)
+                } else { image = original }
+            }
+            guard image != nil || !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { return }
+            let textHeight = text.isEmpty ? 0 : ceil((text as NSString).boundingRect(with:CGSize(width:columnWidth,height:10000),options:[.usesLineFragmentOrigin,.usesFontLeading],attributes:[.font:bandFont],context:nil).height)
+            bands.append(BandItem(placement:placement,text:text,image:image,height:(image == nil ? 0 : 52)+textHeight+6))
+        }
+        for key in ProProfile.fields where options.visibleFields.contains(key) {
+            let value = profile.value(key)
+            if !value.isEmpty { try addBand(key,ProL10n.text(ProProfile.label(key),language:language)+": "+value) }
+        }
+        if options.showHeader { try addBand("header",profile.header) }
+        if options.showFooter { try addBand("footer",profile.footer) }
+        if options.showLogo, let logo=profile.logo { try addBand("logo","",logo) }
+        // Never insert a profile signature automatically. Only an explicitly
+        // attached signature covered by the current review may be positioned.
+        let positionedSignature = finalizedRecord && draft.kind != .finalReport && options.placements?["signature"] != nil && ProReviewPolicy.current(draft)
+            ? (draft.evidenceFiles ?? []).first(where:{$0.kind == .signature}) : nil
+        if let signature=positionedSignature {
+            try addBand("signature",ProL10n.text("Signature",language:language)+" · "+draft.inspector,signature,signature:true)
+        }
+        func bandHeight(_ bottom:Bool)->CGFloat {
+            [false,true].map { right in
+                bands.filter{$0.placement.bottom==bottom && $0.placement.right==right}.reduce(CGFloat.zero){$0+$1.height}
+            }.max() ?? 0
+        }
+        let topBand=bandHeight(false), bottomBand=bandHeight(true)
+        let content=CGRect(x:baseContent.minX,y:baseContent.minY+topBand,width:baseContent.width,height:baseContent.height-topBand-bottomBand)
+        guard content.height >= 320 else { throw CocoaError(.fileWriteOutOfSpace) }
         var reports = [draft]
         if draft.kind == .finalReport && finalizedRecord {
             reports += try ProCollection.resolve(draft, sources: sources)
@@ -62,7 +109,7 @@ enum ProDraftPDF {
             add(reportTitle(r.kind), bold: true)
             let reportProfile = r.profileSnapshot ?? ProProfile()
             let reportOptions = r.pdfOptions ?? ProPDFOptions()
-            for key in ProProfile.fields where reportOptions.visibleFields.contains(key) {
+            for key in ProProfile.fields where reportOptions.visibleFields.contains(key) && (r.id != draft.id || options.placements?[key] == nil) {
                 let value = reportProfile.value(key)
                 if !value.isEmpty { add(ProL10n.text(ProProfile.label(key), language: language) + ": " + value) }
             }
@@ -156,6 +203,7 @@ enum ProDraftPDF {
             }
             if finalizedRecord {
                 for record in reports where ProReviewPolicy.current(record) {
+                    if record.id == draft.id && positionedSignature != nil { continue }
                     if (record.evidenceFiles ?? []).contains(where: { $0.kind == .signature }) { total += 1 }
                 }
             }
@@ -177,16 +225,35 @@ enum ProDraftPDF {
                 if finalizedRecord && draft.kind != .freeform {
                     ("Observations only — no automatic compliance approval" as NSString).draw(in: CGRect(x: 36, y: 83, width: page.width - 72, height: 15), withAttributes: [.font: UIFont.systemFont(ofSize: 9), .foregroundColor: UIColor.darkGray])
                 }
-                if options.showHeader { (profile.header as NSString).draw(in: CGRect(x: 36, y: 51, width: page.width - 160, height: 32), withAttributes: [.font: body]) }
-                if options.showLogo, let logo = profile.logo {
+                if options.showHeader && options.placements?["header"] == nil { (profile.header as NSString).draw(in: CGRect(x: 36, y: 51, width: page.width - 160, height: 32), withAttributes: [.font: body]) }
+                if options.showLogo && options.placements?["logo"] == nil, let logo = profile.logo {
                     do {
                         guard let image = UIImage(data: try ProAttachmentStore.read(logo)), image.size.width > 0, image.size.height > 0 else { throw CocoaError(.fileReadCorruptFile) }
                         let factor = min(80 / image.size.width, 48 / image.size.height)
                         image.draw(in: CGRect(x: page.width - 116, y: 28, width: image.size.width * factor, height: image.size.height * factor))
                     } catch { failure = error; return false }
                 }
-                if options.showFooter { (profile.footer as NSString).draw(in: CGRect(x: 36, y: page.height - 65, width: page.width - 72, height: 30), withAttributes: [.font: body]) }
+                if options.showFooter && options.placements?["footer"] == nil { (profile.footer as NSString).draw(in: CGRect(x: 36, y: page.height - 65, width: page.width - 72, height: 30), withAttributes: [.font: body]) }
                 if options.showPageNumbers { ((ProPDFOptions.pageLabel(number, total: totalPages)) as NSString).draw(at: CGPoint(x: 36, y: page.height - 30), withAttributes: style) }
+                for bottom in [false,true] {
+                    for right in [false,true] {
+                        let x=right ? baseContent.maxX-columnWidth : baseContent.minX
+                        var y=bottom ? content.maxY : baseContent.minY
+                        for item in bands where item.placement.bottom==bottom && item.placement.right==right && item.placement.pages.visible(number,totalPages) {
+                            if let image=item.image {
+                                let factor=min(columnWidth/image.size.width,48/image.size.height)
+                                let w=image.size.width*factor,h=image.size.height*factor
+                                image.draw(in:CGRect(x:right ? x+columnWidth-w : x,y:y,width:w,height:h))
+                            }
+                            if !item.text.isEmpty {
+                                let style=NSMutableParagraphStyle();style.alignment=right ? .right : .left
+                                let shift:CGFloat=item.image == nil ? 0 : 52
+                                (item.text as NSString).draw(with:CGRect(x:x,y:y+shift,width:columnWidth,height:item.height-shift),options:[.usesLineFragmentOrigin,.usesFontLeading],attributes:[.font:bandFont,.foregroundColor:UIColor.black,.paragraphStyle:style],context:nil)
+                            }
+                            y+=item.height
+                        }
+                    }
+                }
                 return true
             }
             var offset = 0
@@ -206,8 +273,8 @@ enum ProDraftPDF {
             }
             func imagePage(_ image: UIImage, caption: String) {
                 guard failure == nil, begin() else { return }
-                (caption as NSString).draw(in: CGRect(x: 36, y: 100, width: page.width - 72, height: 65), withAttributes: [.font: body])
-                let target = CGRect(x: 36, y: 170, width: page.width - 72, height: page.height - 250)
+                (caption as NSString).draw(in: CGRect(x:content.minX,y:content.minY,width:content.width,height:65), withAttributes: [.font: body])
+                let target = CGRect(x:content.minX,y:content.minY+70,width:content.width,height:content.height-78)
                 guard image.size.width > 0, image.size.height > 0 else { failure = CocoaError(.fileReadCorruptFile); return }
                 let scale = min(target.width / image.size.width, target.height / image.size.height)
                 let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
@@ -276,6 +343,7 @@ enum ProDraftPDF {
             // Profile signatures are never inserted automatically.
             if finalizedRecord {
                 for record in reports where ProReviewPolicy.current(record) {
+                    if record.id == draft.id && positionedSignature != nil { continue }
                     guard let signature = (record.evidenceFiles ?? []).first(where: { $0.kind == .signature }) else { continue }
                     do {
                         guard let image = UIImage(data: try ProAttachmentStore.read(signature)) else { throw CocoaError(.fileReadCorruptFile) }
