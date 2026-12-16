@@ -61,19 +61,19 @@ struct ProEvidenceEditor: View {
             if busy { ProgressView("Importing…") }
             if let error { Text(error).font(.footnote).foregroundStyle(.red) }
         }
-        .onChange(of: selection) { items in
+        .task(id: selection) {
+            let items = selection
             guard !items.isEmpty, !busy else { return }
             let kind = effectivePhotoKind
             busy = true
-            Task { @MainActor in
-                defer { selection = []; busy = false }
+            defer { selection = []; busy = false }
                 for item in items {
                     do {
                         guard let data = try await item.loadTransferable(type: Data.self) else { throw CocoaError(.fileReadCorruptFile) }
+                        try Task.checkCancellation()
                         try addPhoto(data, kind: kind)
-                    } catch { self.error = "One or more photos could not be imported: " + error.localizedDescription }
+                    } catch { if Task.isCancelled { return }; self.error = "One or more photos could not be imported: " + error.localizedDescription }
                 }
-            }
         }
         .sheet(isPresented: $camera) {
             ProCameraCapture { image in
@@ -96,7 +96,8 @@ struct ProEvidenceEditor: View {
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? -1
                 guard size > 0, size <= ProAttachmentStore.maxBytes else { throw CocoaError(.fileReadTooLarge) }
-                let data = try Data(contentsOf: url)
+                let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                guard data.count == size else { throw CocoaError(.fileReadCorruptFile) }
                 if importingSignature {
                     try append(SignatureRaster.normalizedPNG(data), kind: .signature)
                     return
@@ -126,7 +127,8 @@ struct ProEvidenceEditor: View {
         files = next
     }
     private func addPhoto(_ data: Data, kind: ProAttachmentKind) throws {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+        guard !data.isEmpty, data.count <= 100 * 1024 * 1024 else { throw CocoaError(.fileReadTooLarge) }
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
