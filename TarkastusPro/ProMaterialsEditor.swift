@@ -5,7 +5,7 @@ struct ProMaterialsEditor: View {
     var body: some View {
         ForEach($materials) { $material in
             NavigationLink {
-                ProMaterialEditor(material: $material)
+                ProMaterialEditor(material: $material, allMaterials: $materials)
             } label: {
                 VStack(alignment: .leading) {
                     Text(ProL10n.category(material.category))
@@ -19,6 +19,16 @@ struct ProMaterialsEditor: View {
 
 struct ProMaterialEditor: View {
     @Binding var material: ProMaterialEntry
+    @Binding var allMaterials: [ProMaterialEntry]
+    @EnvironmentObject private var premium: ProPremium
+    private var allowedManufacturers: [String] {
+        ProCatalog.manufacturers(for: material.category).filter {
+            ProMaterialFamily.allowed($0, category: material.category, items: allMaterials, excluding: material.id)
+        }
+    }
+    private var familyAllowed: Bool {
+        ProMaterialFamily.allowed(material.manufacturer, category: material.category, items: allMaterials, excluding: material.id)
+    }
     var body: some View {
         Form {
             Picker("Category", selection: Binding(get: { material.category }, set: { category in
@@ -36,10 +46,10 @@ struct ProMaterialEditor: View {
                 if material.manufacturer != name { material.manufacturer = name; material.product = ""; material.batch = "" }
             }))
             Menu("Choose manufacturer") {
-                ForEach(ProCatalog.manufacturers(for: material.category), id: \.self) { name in
+                ForEach(allowedManufacturers, id: \.self) { name in
                     Button(name) { material.manufacturer = name; material.product = ""; material.batch = "" }
                 }
-            }.disabled(ProCatalog.manufacturers(for: material.category).isEmpty)
+            }.disabled(!premium.hasPremium || allowedManufacturers.isEmpty)
             TextField("Product", text: Binding(get: { material.product }, set: { name in
                 if material.product != name { material.product = name; material.batch = "" }
             }))
@@ -47,7 +57,12 @@ struct ProMaterialEditor: View {
                 ForEach(ProCatalog.products(for: material.category, manufacturer: material.manufacturer), id: \.self) { name in
                     Button(name) { material.product = name; material.batch = "" }
                 }
-            }.disabled(ProCatalog.products(for: material.category, manufacturer: material.manufacturer).isEmpty)
+            }.disabled(!premium.hasPremium || !familyAllowed || ProCatalog.products(for: material.category, manufacturer: material.manufacturer).isEmpty)
+            if !premium.hasPremium { Label("Premium", systemImage: "crown") }
+            if !familyAllowed && ProMaterialFamily.categories.contains(material.category) {
+                Label("Verify waterproofing system compatibility", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange).font(.footnote)
+            }
             TextField("Batch", text: $material.batch)
             TextField("Notes", text: $material.notes, axis: .vertical)
             Text("Catalogue entries are reference names only. Check current manufacturer instructions and system suitability.").font(.footnote)

@@ -278,6 +278,14 @@ struct ProDraftTests {
         precondition(!ProFinalExport.eligible(collection, sources: [foreignSource], root: evidenceDir))
         collection.sourceReportIDs.append(sourceRecord.id)
         precondition(!ProFinalExport.eligible(collection, sources: [sourceRecord], root: evidenceDir))
+        var familyAnchor = ProMaterialEntry()
+        familyAnchor.manufacturer = "Kiilto"
+        var nextMaterial = ProMaterialEntry()
+        nextMaterial.category = "pohjuste (primer)"
+        precondition(ProMaterialFamily.allowed("KIILTO", category: nextMaterial.category, items: [familyAnchor, nextMaterial], excluding: nextMaterial.id))
+        precondition(!ProMaterialFamily.allowed("Mapei", category: nextMaterial.category, items: [familyAnchor, nextMaterial], excluding: nextMaterial.id))
+        precondition(ProMaterialFamily.allowed("Mapei", category: "tasoite", items: [familyAnchor], excluding: nextMaterial.id))
+        precondition(ProMaterialFamily.allowed("Mapei", category: nextMaterial.category, items: [nextMaterial], excluding: nextMaterial.id))
         var searchable = ProDraft(kind: .firestop)
         searchable.site = "Äänekoski"
         searchable.customer = "Заказчик"

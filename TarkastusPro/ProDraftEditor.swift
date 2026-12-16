@@ -224,6 +224,7 @@ struct ProFieldList: View {
 
 struct ProFireEntryEditor: View {
     @AppStorage("appLanguage") private var language = "en"
+    @EnvironmentObject private var premium: ProPremium
     @Binding var entry: ProEvidenceEntry
     let site: String
     let inspector: String
@@ -235,13 +236,14 @@ struct ProFireEntryEditor: View {
                     ForEach(ProCatalog.fireProducts.keys.sorted(), id: \.self) { name in
                         Button(name) { ProFireEvidence.updateProduct(&entry, key: "manufacturer", value: name) }
                     }
-                }
+                }.disabled(!premium.hasPremium)
                 TextField("Product / system", text: productBinding("product"))
                 Menu("Choose product") {
                     ForEach(ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? [], id: \.self) { name in
                         Button(name) { ProFireEvidence.updateProduct(&entry, key: "product", value: name) }
                     }
-                }.disabled((ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? []).isEmpty)
+                }.disabled(!premium.hasPremium || (ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? []).isEmpty)
+                if !premium.hasPremium { Label("Premium", systemImage: "crown") }
                 Text("Changing a product clears its previous evidence references.").font(.footnote)
             }
             Section("Documented evidence") {

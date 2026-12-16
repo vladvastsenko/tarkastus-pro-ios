@@ -224,3 +224,21 @@ enum ProCatalog {
         wetProducts.filter { $0.category == category && $0.manufacturer == manufacturer }.map(\.name)
     }
 }
+
+enum ProMaterialFamily {
+    static let categories: Set<String> = [
+        "pohjuste (primer)", "vedeneriste", "kaivolaippa / lattiakaivovahvike",
+        "nurkkavahvike / vahvikenauha", "läpivientivahvike",
+        "läpivientien tiivistysmassa", "kiinnityslaasti"
+    ]
+    static func otherManufacturers(_ items: [ProMaterialEntry], excluding id: UUID) -> Set<String> {
+        Set(items.filter {
+            $0.id != id && categories.contains($0.category) && !$0.manufacturer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }.map { $0.manufacturer.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+    }
+    static func allowed(_ name: String, category: String, items: [ProMaterialEntry], excluding id: UUID) -> Bool {
+        guard categories.contains(category) else { return true }
+        let other = otherManufacturers(items, excluding: id)
+        return other.isEmpty || other == Set([name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()])
+    }
+}
