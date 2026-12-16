@@ -226,6 +226,7 @@ enum ProDraftPDF {
                 guard number < 200 else { failure = CocoaError(.fileWriteOutOfSpace); return false }
                 context.beginPage()
                 UIColor.white.setFill(); UIRectFill(page)
+                UIColor.black.setFill()
                 number += 1
                 let style: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 12), .foregroundColor: UIColor.darkGray]
                 let pageLabel = finalizedRecord ? reportTitle(draft.kind) : ProDraftMark.text(language)
@@ -233,7 +234,7 @@ enum ProDraftPDF {
                 if finalizedRecord && draft.kind != .freeform {
                     (words(7) as NSString).draw(in: CGRect(x: 36, y: 83, width: page.width - 72, height: 15), withAttributes: [.font: UIFont.systemFont(ofSize: 9), .foregroundColor: UIColor.darkGray])
                 }
-                if options.showHeader && options.placements?["header"] == nil { (profile.header as NSString).draw(in: CGRect(x: 36, y: 51, width: page.width - 160, height: 32), withAttributes: [.font: body]) }
+                if options.showHeader && options.placements?["header"] == nil { (profile.header as NSString).draw(in: CGRect(x: 36, y: 51, width: page.width - 160, height: 32), withAttributes: [.font: body, .foregroundColor: UIColor.black]) }
                 if options.showLogo && options.placements?["logo"] == nil, let logo = profile.logo {
                     do {
                         guard let image = UIImage(data: try ProAttachmentStore.read(logo)), image.size.width > 0, image.size.height > 0 else { throw CocoaError(.fileReadCorruptFile) }
@@ -241,7 +242,7 @@ enum ProDraftPDF {
                         image.draw(in: CGRect(x: page.width - 116, y: 28, width: image.size.width * factor, height: image.size.height * factor))
                     } catch { failure = error; return false }
                 }
-                if options.showFooter && options.placements?["footer"] == nil { (profile.footer as NSString).draw(in: CGRect(x: 36, y: page.height - 65, width: page.width - 72, height: 30), withAttributes: [.font: body]) }
+                if options.showFooter && options.placements?["footer"] == nil { (profile.footer as NSString).draw(in: CGRect(x: 36, y: page.height - 65, width: page.width - 72, height: 30), withAttributes: [.font: body, .foregroundColor: UIColor.black]) }
                 if options.showPageNumbers { ((ProPDFOptions.pageLabel(number, total: totalPages)) as NSString).draw(at: CGPoint(x: 36, y: page.height - 30), withAttributes: style) }
                 for bottom in [false,true] {
                     for right in [false,true] {
@@ -269,6 +270,9 @@ enum ProDraftPDF {
                 guard begin() else { return }
                 let cg = context.cgContext
                 cg.saveGState()
+                cg.textMatrix = .identity
+                cg.setFillColor(UIColor.black.cgColor)
+                cg.setTextDrawingMode(.fill)
                 cg.translateBy(x: 0, y: page.height)
                 cg.scaleBy(x: 1, y: -1)
                 let rect = CGRect(x: content.minX, y: page.height - content.maxY, width: content.width, height: content.height)
@@ -281,7 +285,7 @@ enum ProDraftPDF {
             }
             func imagePage(_ image: UIImage, caption: String) {
                 guard failure == nil, begin() else { return }
-                (caption as NSString).draw(in: CGRect(x:content.minX,y:content.minY,width:content.width,height:65), withAttributes: [.font: body])
+                (caption as NSString).draw(in: CGRect(x:content.minX,y:content.minY,width:content.width,height:65), withAttributes: [.font: body, .foregroundColor: UIColor.black])
                 let target = CGRect(x:content.minX,y:content.minY+70,width:content.width,height:content.height-78)
                 guard image.size.width > 0, image.size.height > 0 else { failure = CocoaError(.fileReadCorruptFile); return }
                 let scale = min(target.width / image.size.width, target.height / image.size.height)
@@ -306,7 +310,7 @@ enum ProDraftPDF {
                         let factor = min(area.width / image.size.width, area.height / image.size.height)
                         let size = CGSize(width: image.size.width * factor, height: image.size.height * factor)
                         image.draw(in: CGRect(x: area.midX - size.width / 2, y: area.midY - size.height / 2, width: size.width, height: size.height))
-                        (photo.1 as NSString).draw(in: CGRect(x: x, y: area.maxY + 2, width: width, height: 44), withAttributes: [.font: UIFont.systemFont(ofSize: 9)])
+                        (photo.1 as NSString).draw(in: CGRect(x: x, y: area.maxY + 2, width: width, height: 44), withAttributes: [.font: UIFont.systemFont(ofSize: 9), .foregroundColor: UIColor.black])
                     }
                     photos.removeAll()
                 }
