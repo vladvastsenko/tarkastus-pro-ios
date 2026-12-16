@@ -255,7 +255,8 @@ enum ProDraftPDF {
                             guard let image = UIImage(data: bytes) else { throw CocoaError(.fileReadCorruptFile) }
                             if item.kind == .signature {
                                 flushPhotos()
-                                imagePage(image, caption: caption)
+                                guard let cg = image.cgImage else { throw CocoaError(.fileReadCorruptFile) }
+                                imagePage(UIImage(cgImage: try SignatureRaster.whiteBackground(cg), scale: image.scale, orientation: image.imageOrientation), caption: caption)
                             } else {
                                 let output: UIImage
                                 if options.resolvedPhotoQuality < 100 {
@@ -278,7 +279,8 @@ enum ProDraftPDF {
                     guard let signature = (record.evidenceFiles ?? []).first(where: { $0.kind == .signature }) else { continue }
                     do {
                         guard let image = UIImage(data: try ProAttachmentStore.read(signature)) else { throw CocoaError(.fileReadCorruptFile) }
-                        imagePage(image, caption: reportTitle(record.kind) + " · " + ProL10n.text("Signature", language: language) + " · " + record.inspector + " · Handwritten image, not a certified digital signature")
+                        guard let cg = image.cgImage else { throw CocoaError(.fileReadCorruptFile) }
+                        imagePage(UIImage(cgImage: try SignatureRaster.whiteBackground(cg), scale: image.scale, orientation: image.imageOrientation), caption: reportTitle(record.kind) + " · " + ProL10n.text("Signature", language: language) + " · " + record.inspector + " · Handwritten image, not a certified digital signature")
                     } catch { failure = error; return }
                 }
             }

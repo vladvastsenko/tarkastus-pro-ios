@@ -27,6 +27,10 @@ jobs:
           swiftc TarkastusPro/Models/ProCollection.swift TarkastusPro/Models/ProReview.swift TarkastusPro/Models/ProFinalExport.swift TarkastusPro/Models/ProDraftMark.swift TarkastusPro/Models/ProMoistureDevices.swift TarkastusPro/Models/ProMoistureEvidence.swift TarkastusPro/Models/ProWaterproofingMath.swift TarkastusPro/Models/ProMoistureMath.swift TarkastusPro/Storage/ProLocalState.swift TarkastusPro/Cloud/ProDigest.swift TarkastusPro/Cloud/ProPDFExchangePolicy.swift TarkastusPro/Cloud/DriveClient.swift TarkastusPro/Cloud/ProCompanyBinding.swift TarkastusPro/Cloud/ProPrivateBackup.swift TarkastusPro/Models/ProPlanPin.swift TarkastusPro/Models/ProPreferences.swift TarkastusPro/Storage/ProAttachmentStore.swift TarkastusPro/Models/ProCatalog.swift TarkastusPro/Models/ProFireEvidence.swift TarkastusPro/Models/ProDraft.swift TarkastusPro/Models/ProSchema.swift TarkastusPro/Storage/ProArchive.swift tests/ProDraftTests.swift -o "$RUNNER_TEMP/pro-tests"
           "$RUNNER_TEMP/pro-tests"
       - run: python3 scripts/check_user_guide.py
+      - name: Test signature PNG and rendered PDF background
+        run: |
+          swiftc TarkastusPro/SignatureRaster.swift tests/SignatureRasterTests.swift -o "$RUNNER_TEMP/signature-tests"
+          "$RUNNER_TEMP/signature-tests"
       - run: brew install xcodegen
       - run: bash scripts/import_brand.sh
       - run: xcodegen generate

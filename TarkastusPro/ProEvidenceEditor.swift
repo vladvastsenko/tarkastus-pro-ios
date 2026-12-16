@@ -12,6 +12,7 @@ struct ProEvidenceEditor: View {
     @State private var photoKind: ProAttachmentKind = .photo
     @State private var camera = false
     @State private var plans = false
+    @State private var importingSignature = false
     @State private var signing = false
     @State private var busy = false
     @State private var error: String?
@@ -36,10 +37,11 @@ struct ProEvidenceEditor: View {
                     .disabled(busy || !UIImagePickerController.isSourceTypeAvailable(.camera))
             }
             if kinds.contains(.plan) {
-                Button { plans = true } label: { Label("Import PDF plan", systemImage: "doc.badge.plus") }.disabled(busy)
+                Button { importingSignature = false; plans = true } label: { Label("Import PDF plan", systemImage: "doc.badge.plus") }.disabled(busy)
             }
             if kinds.contains(.signature) {
                 Button { signing = true } label: { Label("Draw signature", systemImage: "signature") }.disabled(busy)
+                Button { importingSignature = true; plans = true } label: { Label("PNG", systemImage: "doc.badge.plus") }.disabled(busy)
                 Text("Signature is stored as a draft image, not a certified digital signature.").font(.caption)
             }
             ForEach(files ?? []) { item in
@@ -83,11 +85,11 @@ struct ProEvidenceEditor: View {
         }
         .sheet(isPresented: $signing) {
             ProSignatureDrawingView { data in
-                do { try append(data, kind: .signature) }
+                do { try append(SignatureRaster.normalizedPNG(data), kind: .signature) }
                 catch { self.error = error.localizedDescription }
             }
         }
-        .fileImporter(isPresented: $plans, allowedContentTypes: [.pdf]) { result in
+        .fileImporter(isPresented: $plans, allowedContentTypes: importingSignature ? [.png] : [.pdf]) { result in
             do {
                 let url = try result.get()
                 let scoped = url.startAccessingSecurityScopedResource()
@@ -95,6 +97,10 @@ struct ProEvidenceEditor: View {
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? -1
                 guard size > 0, size <= ProAttachmentStore.maxBytes else { throw CocoaError(.fileReadTooLarge) }
                 let data = try Data(contentsOf: url)
+                if importingSignature {
+                    try append(SignatureRaster.normalizedPNG(data), kind: .signature)
+                    return
+                }
                 guard data.count <= ProAttachmentStore.maxBytes, let doc = PDFDocument(data: data), !doc.isLocked, doc.pageCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
                 try append(data, kind: .plan)
             } catch { self.error = error.localizedDescription }
