@@ -68,12 +68,16 @@ struct TarkastusProApp: App {
     @Environment(\.scenePhase) private var phase
     @AppStorage("appLanguage") private var language = "en"
     @State private var archiveQuery = ""
+    @State private var archiveGrouped = false
     @State private var removingReport: ProDraft?
     @State private var confirmReportRemoval = false
     private var deleteLabel: String {
         let codes = ["fi","en","sv","nb","da","et","lv","lt","ru","de","fr","es","it","pl","nl","pt","cs","sk","hu","ro","bg","hr","sl","el","uk"]
         let labels = ["Poista","Delete","Ta bort","Slett","Slet","Kustuta","Dzēst","Pašalinti","Удалить","Löschen","Supprimer","Eliminar","Elimina","Usuń","Verwijderen","Eliminar","Odstranit","Odstrániť","Törlés","Șterge","Изтрий","Izbriši","Izbriši","Διαγραφή","Видалити"]
         return labels[codes.firstIndex(of: language) ?? 1]
+    }
+    private var matchedDrafts: [ProDraft] {
+        store.archive.drafts.filter { ProReportSearch.matches(archiveQuery, draft: $0, title: ProL10n.title($0.kind, language: language)) }
     }
     var body: some Scene {
         WindowGroup {
@@ -88,7 +92,7 @@ struct TarkastusProApp: App {
                     }
                     Section("New report") {
                         ForEach(ProReportKind.allCases) { kind in
-                            NavigationLink(ProL10n.title(kind)) { ProDraftEditor(draft: store.newDraft(kind)) }
+                            NavigationLink(ProL10n.title(kind)) { ProDraftEditor(draft: store.newDraft(kind)).environmentObject(store) }
                                 .accessibilityIdentifier("new-report-" + kind.rawValue)
                         }
                     }.disabled(!store.available)
@@ -99,18 +103,20 @@ struct TarkastusProApp: App {
                     }
                     Section("Documents and cloud") {
                         NavigationLink("Shared PDFs") { ProSharedPDFView() }
-                        NavigationLink("Google Drive") { ProDriveView() }
+                        NavigationLink("Google Drive") { ProDriveView().environmentObject(store) }
                     }
                     Section("Saved drafts") {
-                        ForEach(store.archive.drafts.filter { ProReportSearch.matches(archiveQuery, draft: $0, title: ProL10n.title($0.kind, language: language)) }) { draft in
+                        ProGroupedReports(drafts: matchedDrafts, language: language, grouped: $archiveGrouped) { draft in
                             NavigationLink {
-                                ProDraftEditor(draft: draft)
+                                ProDraftEditor(draft: draft).environmentObject(store)
                             } label: {
                                 VStack(alignment: .leading) {
                                     Text(ProL10n.title(draft.kind))
                                     Text(draft.site.isEmpty ? "Untitled site" : draft.site).font(.caption)
                                 }
                             }
+                            .accessibilityIdentifier("saved-report-" + draft.id.uuidString)
+                            .accessibilityLabel(ProL10n.title(draft.kind) + " · " + draft.site)
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) { removingReport = draft; confirmReportRemoval = true } label: {
                                     Label(deleteLabel, systemImage: "trash")
@@ -139,11 +145,10 @@ struct TarkastusProApp: App {
                 .toolbar {
                     ToolbarItem(placement: .principal) { Image("ProHeaderIcon").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityLabel("Tarkastus Pro") }
                     ToolbarItem(placement: .navigationBarTrailing) {
-                        NavigationLink { ProSettingsView(preferences: store.preferences) } label: { Image(systemName: "gearshape") }.disabled(!store.preferencesAvailable)
+                        NavigationLink { ProSettingsView(preferences: store.preferences).environmentObject(store) } label: { Image(systemName: "gearshape") }.disabled(!store.preferencesAvailable)
                     }
                 }
                 .tint(.orange)
-                .environmentObject(store)
                 .alert("Archive error", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
                     Button("OK") { store.error = nil }
                 } message: { Text(store.error ?? "") }
@@ -151,6 +156,8 @@ struct TarkastusProApp: App {
             }
             }
             }
+            // Put dependencies above all navigation and modal roots, not just the list.
+            .environmentObject(store)
             .environmentObject(premium)
             .environmentObject(network)
             .environmentObject(ads)
