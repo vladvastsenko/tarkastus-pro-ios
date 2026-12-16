@@ -249,13 +249,20 @@ struct ProFireEntryEditor: View {
                 TextField("Manufacturer", text: productBinding("manufacturer"))
                 Menu("Choose manufacturer") {
                     ForEach(ProCatalog.fireProducts.keys.sorted(), id: \.self) { name in
-                        Button(name) { ProFireEvidence.updateProduct(&entry, key: "manufacturer", value: name) }
+                        Button(name) {
+                            guard premium.hasPremium, ProCatalog.fireProducts.keys.contains(name) else { return }
+                            ProFireEvidence.updateProduct(&entry, key: "manufacturer", value: name)
+                        }
                     }
                 }.disabled(!premium.hasPremium)
                 TextField("Product / system", text: productBinding("product"))
                 Menu("Choose product") {
                     ForEach(ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? [], id: \.self) { name in
-                        Button(name) { ProFireEvidence.updateProduct(&entry, key: "product", value: name) }
+                        Button(name) {
+                            guard premium.hasPremium,
+                                  (ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? []).contains(name) else { return }
+                            ProFireEvidence.updateProduct(&entry, key: "product", value: name)
+                        }
                     }
                 }.disabled(!premium.hasPremium || (ProCatalog.fireProducts[entry.values["manufacturer"] ?? ""] ?? []).isEmpty)
                 if !premium.hasPremium { Label("Premium", systemImage: "crown") }
