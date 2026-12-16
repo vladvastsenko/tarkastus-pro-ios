@@ -18,6 +18,16 @@ struct ProArchive: Codable {
         try JSONEncoder().encode(self).write(to: file, options: .atomic)
     }
 
+    func canRemove(_ id: UUID) -> Bool {
+        !drafts.contains { $0.id != id && ($0.sourceReportIDs.contains(id) || ($0.collectionSources ?? []).contains { $0.id == id }) }
+    }
+
+    // Keep already exported PDFs and immutable attachment bytes intact.
+    mutating func remove(_ id: UUID) throws {
+        guard canRemove(id) else { throw CocoaError(.fileWriteFileExists) }
+        drafts.removeAll { $0.id == id }
+    }
+
     mutating func upsert(_ draft: ProDraft) {
         drafts.removeAll { $0.id == draft.id }
         drafts.insert(draft, at: 0)
