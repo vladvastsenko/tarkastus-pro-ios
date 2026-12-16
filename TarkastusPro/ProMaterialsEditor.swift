@@ -4,6 +4,8 @@ struct ProMaterialsEditor: View {
     @Binding var materials: [ProMaterialEntry]
     var body: some View {
         ForEach($materials) { $material in
+            let id = material.id
+            let title = [ProL10n.category(material.category), material.manufacturer, material.product].filter { !$0.isEmpty }.joined(separator: " · ")
             NavigationLink {
                 ProMaterialEditor(material: $material, allMaterials: $materials)
             } label: {
@@ -12,6 +14,7 @@ struct ProMaterialsEditor: View {
                     Text([material.manufacturer, material.product].filter { !$0.isEmpty }.joined(separator: " ")).font(.caption)
                 }
             }
+            .modifier(ProConfirmedRemoval(title: title) { materials.removeAll { $0.id == id } })
         }
         Button("Add material") { materials.append(ProMaterialEntry()) }
     }
