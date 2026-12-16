@@ -28,6 +28,17 @@ struct ProDraftTests {
         archive.upsert(moisture)
         archive.upsert(fire)
         precondition(archive.drafts.count == 2)
+        var removalFixture = archive
+        var dependent = ProDraft(kind: .finalReport)
+        dependent.sourceReportIDs = [fire.id]
+        removalFixture.upsert(dependent)
+        precondition(!removalFixture.canRemove(fire.id))
+        do { try removalFixture.remove(fire.id); fatalError("Referenced source removed") } catch {}
+        precondition(removalFixture.drafts.count == 3)
+        try removalFixture.remove(dependent.id)
+        try removalFixture.remove(fire.id)
+        precondition(removalFixture.drafts.map(\.id) == [moisture.id])
+
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let file = directory.appendingPathComponent("drafts.json")
