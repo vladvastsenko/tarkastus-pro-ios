@@ -14,6 +14,8 @@ targets:
     type: application
     platform: iOS
     sources: [TarkastusPro]
+    scheme:
+      testTargets: [TarkastusProTests]
     dependencies:
       - package: GoogleMobileAds
         product: GoogleMobileAds
@@ -41,4 +43,15 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSCameraUsageDescription: Take photographs for inspection reports.
         TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+  TarkastusProTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [tests/ios]
+    dependencies:
+      - target: TarkastusPro
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fi.vladi.tarkastuspro.tests
+        GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
