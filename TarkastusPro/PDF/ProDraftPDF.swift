@@ -103,8 +103,14 @@ enum ProDraftPDF {
         func evidence(_ files: [ProAttachment]?, title: String, pins: [ProPlanPin] = [], targets: [ProPlanTarget] = []) {
             let files = (files ?? []).filter { $0.kind != .signature }
             guard !files.isEmpty else { return }
-            groups.append(EvidenceGroup(title: title, files: files, pins: pins, targets: targets))
-            add(words(2) + ": " + title + " (" + String(files.count) + ")")
+            let groupNumber = groups.count + 1
+            groups.append(EvidenceGroup(title: "#"+String(groupNumber)+" · "+title, files: files, pins: pins, targets: targets))
+            add(words(2) + " #" + String(groupNumber) + ": " + title + " (" + String(files.count) + ")")
+            // Full captions belong to the flowing text; compact image labels may not fit them.
+            for (index, item) in files.enumerated() {
+                let caption = [ProL10n.text(item.kind.title,language:language),item.caption].filter{!$0.isEmpty}.joined(separator:" · ")
+                add(String(groupNumber)+"."+String(index+1)+" · "+caption)
+            }
         }
         for r in reports {
             add(reportTitle(r.kind), bold: true)
@@ -219,6 +225,7 @@ enum ProDraftPDF {
             func begin() -> Bool {
                 guard number < 200 else { failure = CocoaError(.fileWriteOutOfSpace); return false }
                 context.beginPage()
+                UIColor.white.setFill(); UIRectFill(page)
                 number += 1
                 let style: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 12), .foregroundColor: UIColor.darkGray]
                 let pageLabel = finalizedRecord ? reportTitle(draft.kind) : ProDraftMark.text(language)
@@ -303,11 +310,12 @@ enum ProDraftPDF {
                     }
                     photos.removeAll()
                 }
-                for item in group.files {
+                for (fileIndex,item) in group.files.enumerated() {
                     guard failure == nil else { return }
                     do {
                         let bytes = try ProAttachmentStore.read(item)
-                        let caption = [group.title, ProL10n.text(item.kind.title, language: language), item.caption].filter { !$0.isEmpty }.joined(separator: " · ")
+                        let groupNumber = group.title.split(separator:" ").first.map(String.init) ?? "#"
+                        let caption = [groupNumber+"."+String(fileIndex+1), ProL10n.text(item.kind.title, language: language), item.caption].filter { !$0.isEmpty }.joined(separator: " · ")
                         if item.kind == .plan {
                             flushPhotos()
                             guard let plan = PDFDocument(data: bytes), !plan.isLocked, plan.pageCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
