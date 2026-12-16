@@ -15,7 +15,7 @@ targets:
     platform: iOS
     sources: [TarkastusPro]
     scheme:
-      testTargets: [TarkastusProTests]
+      testTargets: [TarkastusProTests, TarkastusProUITests]
     dependencies:
       - package: GoogleMobileAds
         product: GoogleMobileAds
@@ -54,4 +54,16 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fi.vladi.tarkastuspro.tests
         GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+  TarkastusProUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [tests/ui]
+    dependencies:
+      - target: TarkastusPro
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fi.vladi.tarkastuspro.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: TarkastusPro
         SWIFT_VERSION: "5.0"
