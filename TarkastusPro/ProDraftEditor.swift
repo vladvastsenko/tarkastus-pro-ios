@@ -25,7 +25,7 @@ struct ProDraftEditor: View {
         Form {
             Section("Project") {
                 TextField("Customer", text: $draft.customer)
-                TextField("Site", text: $draft.site)
+                TextField("Site", text: $draft.site).accessibilityIdentifier("report-site-field")
                 TextField("Inspector", text: $draft.inspector)
                 TextField("Notes", text: $draft.notes, axis: .vertical)
             }
