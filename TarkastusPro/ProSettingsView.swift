@@ -10,6 +10,7 @@ struct ProSettingsView: View {
     @State var preferences: ProPreferences
     var body: some View {
         Form {
+            NavigationLink { ProUserGuide(language: language) } label: { Label(ProUserGuide.title(language), systemImage: "book") }
             Section("Language") { ProLanguageSettingsPicker() }
             Section("Security") { ProBiometricSetting() }
             Section("Subscription") {
