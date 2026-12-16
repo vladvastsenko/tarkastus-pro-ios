@@ -42,11 +42,11 @@ final class LaunchPersistenceTests: XCTestCase {
         field.typeText(marker)
         XCTAssertEqual(field.value as? String, marker)
         app.navigationBars.firstMatch.buttons.firstMatch.tap()
-        try reveal(app.staticTexts[marker], in: app)
+        try reveal(archiveRow(marker, in: app), in: app)
         app.terminate()
         app.launch()
         try ready(app)
-        let persisted = app.staticTexts[marker]
+        let persisted = archiveRow(marker, in: app)
         try reveal(persisted, in: app)
         persisted.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -71,7 +71,7 @@ final class LaunchPersistenceTests: XCTestCase {
         site.tap()
         site.typeText(object)
         app.navigationBars.firstMatch.buttons.firstMatch.tap()
-        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "saved-report-", object)).firstMatch
+        let row = archiveRow(object, in: app)
         try reveal(row, in: app)
         app.swipeDown()
         let group = app.buttons["By client and site"]
@@ -85,6 +85,10 @@ final class LaunchPersistenceTests: XCTestCase {
         XCTAssertEqual(site.value as? String, object)
         XCTAssertEqual(customerField.value as? String, customer)
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    private func archiveRow(_ site: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "saved-report-", site)).firstMatch
     }
 
     private func openFolder(_ id: String, in app: XCUIApplication) throws {
