@@ -15,6 +15,7 @@ enum ProDraftPDF {
     static func render(_ draft: ProDraft, sources: [ProDraft], finalizedRecord: Bool = false) throws -> Data {
         if finalizedRecord { try ProFinalExport.validate(draft, sources: sources) }
         let language = draft.pdfLanguage
+        func words(_ key: Int) -> String { ProPDFWords.text(key,language) }
         func label(_ key: String, kind: ProReportKind) -> String { ProTechnicalLanguage.label(key, kind: kind, language: language) }
         func reportTitle(_ kind: ProReportKind) -> String {
             if kind == .firestop || kind == .moisture { return label("title", kind: kind) }
@@ -61,7 +62,7 @@ enum ProDraftPDF {
         let positionedSignature = finalizedRecord && draft.kind != .finalReport && options.placements?["signature"] != nil && ProReviewPolicy.current(draft)
             ? (draft.evidenceFiles ?? []).first(where:{$0.kind == .signature}) : nil
         if let signature=positionedSignature {
-            try addBand("signature",ProL10n.text("Signature",language:language)+" · "+draft.inspector,signature,signature:true)
+            try addBand("signature",ProL10n.text("Signature",language:language)+" · "+draft.inspector+" · "+words(8),signature,signature:true)
         }
         func bandHeight(_ bottom:Bool)->CGFloat {
             [false,true].map { right in
@@ -94,7 +95,7 @@ enum ProDraftPDF {
         func fields(_ values: [String: String], kind: ProReportKind) {
             for key in values.keys.sorted() {
                 guard let value = values[key], !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
-                if key == "result" && kind == .firestop { add(finalizedRecord ? "Inspection status: observations only — no approval recorded" : "Inspection status: not approved (draft)"); continue }
+                if key == "result" && kind == .firestop { add(words(finalizedRecord ? 0 : 1)); continue }
                 let displayed = kind == .moisture && ["method", "unit", "purpose", "scope"].contains(key) ? label(value, kind: kind) : value
                 add(label(key, kind: kind) + ": " + displayed)
             }
@@ -103,7 +104,7 @@ enum ProDraftPDF {
             let files = (files ?? []).filter { $0.kind != .signature }
             guard !files.isEmpty else { return }
             groups.append(EvidenceGroup(title: title, files: files, pins: pins, targets: targets))
-            add("Evidence pages follow: " + title + " (" + String(files.count) + " files)")
+            add(words(2) + ": " + title + " (" + String(files.count) + ")")
         }
         for r in reports {
             add(reportTitle(r.kind), bold: true)
@@ -115,8 +116,8 @@ enum ProDraftPDF {
             }
             // A current review binds the rendered record to its documented evidence.
             if finalizedRecord, let review = r.review, ProReviewPolicy.current(r) {
-                add("Reviewed by: " + review.inspector)
-                if draft.kind == .finalReport { add("Source ID: " + r.id.uuidString + " · SHA-256: " + review.fingerprint) }
+                add(words(3) + ": " + review.inspector)
+                if draft.kind == .finalReport { add(words(4) + ": " + r.id.uuidString + " · SHA-256: " + review.fingerprint) }
                 let format = DateFormatter()
                 format.locale = Locale(identifier: language)
                 format.dateStyle = .medium
@@ -142,7 +143,7 @@ enum ProDraftPDF {
                 add(label("entry", kind: .firestop) + " F" + String(entry.number), bold: true)
                 fields(entry.values, kind: .firestop)
                 let issues = ProFireEvidence.issues(entry, site: r.site, inspector: r.inspector)
-                for issue in issues { add("Check: " + label(issue, kind: .firestop)) }
+                for issue in issues { add(words(5) + ": " + label(issue, kind: .firestop)) }
                 evidence(entry.evidenceFiles, title: r.site + " · " + label("entry", kind: .firestop) + " F" + String(entry.number))
             }
             for point in r.moisturePoints {
@@ -154,8 +155,8 @@ enum ProDraftPDF {
                     let title = name + " · " + label("reading", kind: .moisture) + " " + String(reading.number)
                     add(title, bold: true)
                     fields(ProMoistureMath.projected(reading.values), kind: .moisture)
-                    for issue in ProMoistureEvidence.issues(reading.values) { add("Check: " + label(issue, kind: .moisture)) }
-                    if ProMoistureMath.isCalculated(reading.values["method"] ?? "") { add("Calculated result only — not validated or approved.") }
+                    for issue in ProMoistureEvidence.issues(reading.values) { add(words(5) + ": " + label(issue, kind: .moisture)) }
+                    if ProMoistureMath.isCalculated(reading.values["method"] ?? "") { add(words(6)) }
                     evidence(reading.evidenceFiles, title: r.site + " · " + title)
                 }
             }
@@ -223,7 +224,7 @@ enum ProDraftPDF {
                 let pageLabel = finalizedRecord ? reportTitle(draft.kind) : ProDraftMark.text(language)
                 (pageLabel as NSString).draw(in: CGRect(x: 36, y: 25, width: page.width - 155, height: 36), withAttributes: style)
                 if finalizedRecord && draft.kind != .freeform {
-                    ("Observations only — no automatic compliance approval" as NSString).draw(in: CGRect(x: 36, y: 83, width: page.width - 72, height: 15), withAttributes: [.font: UIFont.systemFont(ofSize: 9), .foregroundColor: UIColor.darkGray])
+                    (words(7) as NSString).draw(in: CGRect(x: 36, y: 83, width: page.width - 72, height: 15), withAttributes: [.font: UIFont.systemFont(ofSize: 9), .foregroundColor: UIColor.darkGray])
                 }
                 if options.showHeader && options.placements?["header"] == nil { (profile.header as NSString).draw(in: CGRect(x: 36, y: 51, width: page.width - 160, height: 32), withAttributes: [.font: body]) }
                 if options.showLogo && options.placements?["logo"] == nil, let logo = profile.logo {
@@ -348,7 +349,7 @@ enum ProDraftPDF {
                     do {
                         guard let image = UIImage(data: try ProAttachmentStore.read(signature)) else { throw CocoaError(.fileReadCorruptFile) }
                         guard let cg = image.cgImage else { throw CocoaError(.fileReadCorruptFile) }
-                        imagePage(UIImage(cgImage: try SignatureRaster.whiteBackground(cg), scale: image.scale, orientation: image.imageOrientation), caption: reportTitle(record.kind) + " · " + ProL10n.text("Signature", language: language) + " · " + record.inspector + " · Handwritten image, not a certified digital signature")
+                        imagePage(UIImage(cgImage: try SignatureRaster.whiteBackground(cg), scale: image.scale, orientation: image.imageOrientation), caption: reportTitle(record.kind) + " · " + ProL10n.text("Signature", language: language) + " · " + record.inspector + " · " + words(8))
                     } catch { failure = error; return }
                 }
             }

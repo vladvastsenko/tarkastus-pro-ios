@@ -206,7 +206,9 @@ struct ProDraftTests {
         free.site = "Site A"
         free.projectFields = ["Title": "Report", "Content": "Document text"]
         precondition(ProFinalExport.eligible(free))
-        precondition(ProFinalExport.name(free) == "Report_Site A")
+        precondition(ProFinalExport.name(free).hasPrefix("Site A_Report_"))
+        precondition(ProPDFWords.rows.count == 25 && ProPDFWords.rows.values.allSatisfy{$0.count == 9 && $0.allSatisfy{!$0.isEmpty}})
+        precondition(ProPDFWords.text(3,"ru") == "Проверил" && ProPDFWords.text(3,"fi") == "Tarkastanut")
         var technical = ProDraft(kind: .firestop)
         technical.site = free.site
         technical.projectFields = free.projectFields

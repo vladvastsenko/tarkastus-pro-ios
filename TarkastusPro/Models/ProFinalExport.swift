@@ -64,8 +64,17 @@ enum ProFinalExport {
         issues(draft, sources: sources, root: root).isEmpty
     }
     static func name(_ draft: ProDraft) -> String {
-        let title = draft.kind == .freeform ? draft.projectFields["Title"] ?? "" : draft.kind.title
-        return [title, draft.site].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let title: String
+        switch draft.kind {
+        case .freeform: title = draft.projectFields["Title"] ?? ProL10n.title(draft.kind, language:draft.pdfLanguage)
+        case .firestop, .moisture: title = ProTechnicalLanguage.label("title",kind:draft.kind,language:draft.pdfLanguage)
+        default: title = ProL10n.title(draft.kind,language:draft.pdfLanguage)
+        }
+        let date = DateFormatter()
+        date.locale = Locale(identifier:"en_US_POSIX")
+        date.calendar = Calendar(identifier:.gregorian)
+        date.dateFormat = "yyyy-MM-dd"
+        return [draft.site, title, date.string(from:draft.createdAt)].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }.joined(separator: "_")
     }
     static func validate(_ draft: ProDraft, sources: [ProDraft] = []) throws {
