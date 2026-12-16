@@ -57,11 +57,21 @@ struct ProLocalState: Codable {
         do {
             for blob in backup.attachments {
                 let target = evidence.appendingPathComponent(blob.item.fileName)
-                if fm.fileExists(atPath: target.path) { continue }
+                if fm.fileExists(atPath: target.path) {
+                    // A concurrent import may have created this attachment since preflight.
+                    guard try ProAttachmentStore.read(blob.item, directory: evidence) == blob.data else {
+                        throw CocoaError(.fileWriteFileExists)
+                    }
+                    continue
+                }
                 try blob.data.write(to: target, options: .withoutOverwriting)
                 added.append(target)
                 guard try ProAttachmentStore.read(blob.item, directory: evidence) == blob.data else { throw CocoaError(.fileReadCorruptFile) }
             }
+            let latest = try load(root: root)
+            guard latest.archive.version == current.archive.version,
+                  latest.archive.drafts == current.archive.drafts,
+                  latest.preferences == current.preferences else { throw CocoaError(.fileWriteFileExists) }
             let next = Self(version: 1, archive: backup.archive, preferences: backup.preferences)
             try next.save(root: root)
             return next
