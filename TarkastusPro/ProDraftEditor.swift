@@ -51,9 +51,12 @@ struct ProDraftEditor: View {
                 }
                 Section("Firestop entries") {
                     ForEach($draft.fireEntries) { $entry in
-                        NavigationLink(ProL10n.text("Firestop") + " " + String(entry.number)) {
+                        let id = entry.id
+                        let title = ProL10n.text("Firestop") + " " + String(entry.number)
+                        NavigationLink(title) {
                             ProFireEntryEditor(entry: $entry, site: draft.site, inspector: draft.inspector)
                         }
+                        .modifier(ProConfirmedRemoval(title: title) { draft.removeFireEntry(id) })
                     }
                     Button("Add firestop") { draft.addFireEntry() }
                 }
@@ -64,7 +67,10 @@ struct ProDraftEditor: View {
                 }
                 Section("Measurement points") {
                     ForEach($draft.moisturePoints) { $point in
-                        NavigationLink(ProL10n.text("Point") + " " + String(point.number)) { ProPointEditor(point: $point) }
+                        let id = point.id
+                        let title = ProL10n.text("Point") + " " + String(point.number)
+                        NavigationLink(title) { ProPointEditor(point: $point) }
+                            .modifier(ProConfirmedRemoval(title: title) { draft.removeMoisturePoint(id) })
                     }
                     Button("Add point") { draft.addMoisturePoint() }
                 }
@@ -306,7 +312,10 @@ struct ProPointEditor: View {
             }
             Section("Readings") {
                 ForEach($point.readings) { $reading in
-                    NavigationLink(ProL10n.text("Reading") + " " + String(reading.number)) { ProReadingEditor(reading: $reading) }
+                    let id = reading.id
+                    let title = ProL10n.text("Reading") + " " + String(reading.number)
+                    NavigationLink(title) { ProReadingEditor(reading: $reading) }
+                        .modifier(ProConfirmedRemoval(title: title) { point.removeReading(id) })
                 }
                 Button("Add repeat measurement") { point.addReading() }
             }
@@ -407,5 +416,35 @@ struct ProConsumptionView: View {
             LabeledContent("Actual per m²", value: ProWaterproofingMath.display(ProWaterproofingMath.actualPerArea(area: area, total: total)))
             LabeledContent("Required total", value: ProWaterproofingMath.display(ProWaterproofingMath.requiredTotal(area: area, rate: rate)))
         }
+    }
+}
+
+
+// A row is removed only after a second, explicit action. Bind to its stable
+// identifier, not the current index, and recheck offline access at confirmation.
+struct ProConfirmedRemoval: ViewModifier {
+    let title: String
+    let remove: () -> Void
+    @AppStorage("appLanguage") private var language = "en"
+    @EnvironmentObject private var premium: ProPremium
+    @EnvironmentObject private var network: ProNetwork
+    @State private var confirming = false
+    private var deleteLabel: String {
+        let codes = ["fi","en","sv","nb","da","et","lv","lt","ru","de","fr","es","it","pl","nl","pt","cs","sk","hu","ro","bg","hr","sl","el","uk"]
+        let labels = ["Poista","Delete","Ta bort","Slett","Slet","Kustuta","Dzēst","Pašalinti","Удалить","Löschen","Supprimer","Eliminar","Elimina","Usuń","Verwijderen","Eliminar","Odstranit","Odstrániť","Törlés","Șterge","Изтрий","Izbriši","Izbriši","Διαγραφή","Видалити"]
+        return labels[codes.firstIndex(of: language) ?? 1]
+    }
+    private var allowed: Bool { premium.hasPremium || network.status == .online }
+    func body(content: Content) -> some View {
+        content
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(role: .destructive) { confirming = true } label: {
+                    Label(deleteLabel, systemImage: "trash")
+                }.disabled(!allowed)
+            }
+            .confirmationDialog(deleteLabel + "?", isPresented: $confirming, titleVisibility: .visible) {
+                Button(deleteLabel, role: .destructive) { if allowed { remove() } }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text(title) }
     }
 }
