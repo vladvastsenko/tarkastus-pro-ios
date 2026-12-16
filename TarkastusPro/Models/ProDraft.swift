@@ -74,3 +74,21 @@ struct ProDraft: Codable, Identifiable, Equatable {
         nextNumber += 1
     }
 }
+
+enum ProPDFContent {
+    static func filled(_ value:String)->Bool { !value.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+    static func field(_ label:String,_ value:String)->String? {
+        filled(value) ? label+": "+value : nil
+    }
+    static func material(_ item:ProMaterialEntry)->Bool {
+        [item.surface,item.manufacturer,item.product,item.batch,item.notes].contains(where:filled)
+    }
+    static func evidence(_ item:ProEvidenceEntry, ignoringDefaults:[String:String]=[:])->Bool {
+        item.values.contains { key,value in filled(value) && ignoringDefaults[key] != value } ||
+        item.attachments.values.contains { $0.contains(where:filled) } || !(item.evidenceFiles ?? []).isEmpty
+    }
+    static func point(_ item:ProMeasurementPoint)->Bool {
+        item.values.values.contains(where:filled) || !(item.evidenceFiles ?? []).isEmpty ||
+        item.readings.contains { evidence($0,ignoringDefaults:["method":"surface","unit":"index"]) }
+    }
+}

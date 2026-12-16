@@ -52,7 +52,7 @@ enum ProDraftPDF {
         }
         for key in ProProfile.fields where options.visibleFields.contains(key) {
             let value = profile.value(key)
-            if !value.isEmpty { try addBand(key,ProL10n.text(ProProfile.label(key),language:language)+": "+value) }
+            if ProPDFContent.filled(value) { try addBand(key,ProL10n.text(ProProfile.label(key),language:language)+": "+value) }
         }
         if options.showHeader { try addBand("header",profile.header) }
         if options.showFooter { try addBand("footer",profile.footer) }
@@ -88,6 +88,7 @@ enum ProDraftPDF {
         let body = UIFont.systemFont(ofSize: 11)
         let heading = UIFont.boldSystemFont(ofSize: 14)
         func add(_ value: String, bold: Bool = false) {
+            guard ProPDFContent.filled(value) else { return }
             text.append(NSAttributedString(string: value + "\n", attributes: [
                 .font: bold ? heading : body, .foregroundColor: UIColor.black
             ]))
@@ -118,7 +119,7 @@ enum ProDraftPDF {
             let reportOptions = r.pdfOptions ?? ProPDFOptions()
             for key in ProProfile.fields where reportOptions.visibleFields.contains(key) && (r.id != draft.id || options.placements?[key] == nil) {
                 let value = reportProfile.value(key)
-                if !value.isEmpty { add(ProL10n.text(ProProfile.label(key), language: language) + ": " + value) }
+                if let line=ProPDFContent.field(ProL10n.text(ProProfile.label(key),language:language),value) { add(line) }
             }
             // A current review binds the rendered record to its documented evidence.
             if finalizedRecord, let review = r.review, ProReviewPolicy.current(r) {
@@ -130,34 +131,33 @@ enum ProDraftPDF {
                 format.timeStyle = .short
                 add(format.string(from: review.date))
             }
-            add(ProL10n.text("Customer", language: language) + ": " + r.customer)
-            add(ProL10n.text("Site", language: language) + ": " + r.site)
-            add(ProL10n.text("Inspector", language: language) + ": " + r.inspector)
-            add(ProL10n.text("Notes", language: language) + ": " + r.notes)
+            for (key,value) in [("Customer",r.customer),("Site",r.site),("Inspector",r.inspector),("Notes",r.notes)] {
+                if let line=ProPDFContent.field(ProL10n.text(key,language:language),value) { add(line) }
+            }
             if finalizedRecord && r.kind == .freeform {
                 add(r.projectFields["Title"] ?? "", bold: true)
                 add(r.projectFields["Content"] ?? "")
             } else {
                 fields(r.projectFields, kind: r.kind)
             }
-            for m in r.materials ?? [] {
+            for m in r.materials ?? [] where ProPDFContent.material(m) {
                 add(ProL10n.text("Material", language: language) + ": " + ProL10n.category(m.category, language: language), bold: true)
-                add([m.surface, m.manufacturer, m.product, m.batch, m.notes].filter { !$0.isEmpty }.joined(separator: " · "))
+                add([m.surface, m.manufacturer, m.product, m.batch, m.notes].filter(ProPDFContent.filled).joined(separator: " · "))
             }
             evidence(r.evidenceFiles, title: reportTitle(r.kind) + " · " + r.site, pins: r.validPlanPins, targets: r.planTargets)
-            for entry in r.fireEntries {
+            for entry in r.fireEntries where finalizedRecord || ProPDFContent.evidence(entry,ignoringDefaults:["result":"pending"]) {
                 add(label("entry", kind: .firestop) + " F" + String(entry.number), bold: true)
                 fields(entry.values, kind: .firestop)
                 let issues = ProFireEvidence.issues(entry, site: r.site, inspector: r.inspector)
                 for issue in issues { add(words(5) + ": " + label(issue, kind: .firestop)) }
                 evidence(entry.evidenceFiles, title: r.site + " · " + label("entry", kind: .firestop) + " F" + String(entry.number))
             }
-            for point in r.moisturePoints {
+            for point in r.moisturePoints where finalizedRecord || ProPDFContent.point(point) {
                 let name = label("point", kind: .moisture) + " M" + String(point.number)
                 add(name, bold: true)
                 fields(point.values, kind: .moisture)
                 evidence(point.evidenceFiles, title: r.site + " · " + name)
-                for reading in point.readings {
+                for reading in point.readings where finalizedRecord || ProPDFContent.evidence(reading,ignoringDefaults:["method":"surface","unit":"index"]) {
                     let title = name + " · " + label("reading", kind: .moisture) + " " + String(reading.number)
                     add(title, bold: true)
                     fields(ProMoistureMath.projected(reading.values), kind: .moisture)

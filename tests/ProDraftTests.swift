@@ -207,6 +207,14 @@ struct ProDraftTests {
         free.projectFields = ["Title": "Report", "Content": "Document text"]
         precondition(ProFinalExport.eligible(free))
         precondition(ProFinalExport.name(free).hasPrefix("Site A_Report_"))
+        precondition(ProPDFContent.field("Notes"," \n ") == nil)
+        precondition(ProPDFContent.field("Value","0") == "Value: 0")
+        precondition(!ProPDFContent.material(ProMaterialEntry()))
+        precondition(ProPDFContent.material(ProMaterialEntry(notes:"Observed")))
+        let emptyReading=ProEvidenceEntry(number:1,values:["method":"surface","unit":"index"])
+        precondition(!ProPDFContent.evidence(emptyReading,ignoringDefaults:["method":"surface","unit":"index"]))
+        var recordedReading=emptyReading; recordedReading.values["value"]="0"
+        precondition(ProPDFContent.evidence(recordedReading,ignoringDefaults:["method":"surface","unit":"index"]))
         precondition(ProPDFWords.rows.count == 25 && ProPDFWords.rows.values.allSatisfy{$0.count == 9 && $0.allSatisfy{!$0.isEmpty}})
         precondition(ProPDFWords.text(3,"ru") == "Проверил" && ProPDFWords.text(3,"fi") == "Tarkastanut")
         var technical = ProDraft(kind: .firestop)
