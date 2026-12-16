@@ -140,15 +140,17 @@ struct TarkastusProApp: App {
                     Task { await ads.showPending(premium: premium, network: network) }
                 }
                 .scrollContentBackground(.hidden)
-                .background(Color(red: 1, green: 0.96, blue: 0.91))
+                .background(ProBrand.canvas)
+                .toolbarBackground(ProBrand.header, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
                 .navigationTitle("Pro")
                 .toolbar {
-                    ToolbarItem(placement: .principal) { Image("ProHeaderIcon").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityLabel("Tarkastus Pro") }
+                    ToolbarItem(placement: .navigationBarLeading) { Image("ProHeaderIcon").resizable().scaledToFit().frame(width: 32, height: 32).accessibilityLabel("Tarkastus Pro") }
                     ToolbarItem(placement: .navigationBarTrailing) {
                         NavigationLink { ProSettingsView(preferences: store.preferences).environmentObject(store) } label: { Image(systemName: "gearshape") }.disabled(!store.preferencesAvailable)
                     }
                 }
-                .tint(.orange)
+                .tint(ProBrand.accent)
                 .alert("Archive error", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
                     Button("OK") { store.error = nil }
                 } message: { Text(store.error ?? "") }

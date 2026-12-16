@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum AppLanguage: String, CaseIterable, Identifiable {
     case en, fi, sv, nb, da, et, lv, lt, ru, de, fr, es, it, pl, nl, pt, cs, sk, hu, ro, bg, hr, sl, el, uk
@@ -66,8 +67,20 @@ extension AppLanguage {
 }
 
 enum ProBrand {
-    static let accent = Color.orange
-    static let ink = Color(red: 0.25, green: 0.14, blue: 0.06)
+    // Android Pro's signed light palette; retain readable adaptive surfaces on iOS.
+    static let accent = adaptive(light: 0x17395C, dark: 0xA8C7FE)
+    static let ink = adaptive(light: 0x1C302C, dark: 0xECF5F2)
+    static let canvas = adaptive(light: 0xFFF6EC, dark: 0x1C1B19)
+    static let header = adaptive(light: 0xE3EAF3, dark: 0x26374A)
+
+    private static func adaptive(light: UInt32, dark: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            let rgb = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat((rgb >> 16) & 255) / 255,
+                           green: CGFloat((rgb >> 8) & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        })
+    }
 }
 
 struct ProLanguageGate<Content: View>: View {
