@@ -236,7 +236,27 @@ struct ProDraftTests {
         free.site = "Site A"
         free.projectFields = ["Title": "Report", "Content": "Document text"]
         precondition(ProFinalExport.eligible(free))
-        precondition(ProFinalExport.name(free).hasPrefix("Site A_Report_"))
+        precondition(ProFinalExport.name(free) == "Report_Site A")
+        do {
+            let sorts: [(ProReportKind, String)] = [
+                (.waterproofing, "Waterproofing inspection"),
+                (.firestop, "Firestop report"),
+                (.moisture, "Moisture report"),
+                (.freeform, "Custom control")
+            ]
+            for (kind, title) in sorts {
+                var report = ProDraft(kind: kind)
+                report.site = "  Unit A / 2  "
+                report.projectFields["Title"] = "Custom control"
+                precondition(ProFinalExport.name(report) == title + "_Unit A _ 2")
+            }
+            var emptyObject = ProDraft(kind: .freeform)
+            emptyObject.projectFields["Title"] = "  . /  "
+            precondition(ProFinalExport.name(emptyObject) == "Report")
+            emptyObject.projectFields["Title"] = String(repeating: "ä", count: 160)
+            emptyObject.site = String(repeating: "ö", count: 160)
+            precondition(ProFinalExport.name(emptyObject).utf8.count == 229)
+        }
         precondition(ProPDFContent.field("Notes"," \n ") == nil)
         precondition(ProPDFContent.field("Value","0") == "Value: 0")
         precondition(!ProPDFContent.material(ProMaterialEntry()))
@@ -257,7 +277,13 @@ struct ProDraftTests {
         try FileManager.default.createDirectory(at: exportRoot, withIntermediateDirectories: true)
         let first = try ProPDFExchangePolicy.storeSnapshot(Data("%PDF-test-one".utf8), name: "Report_Site A", directory: exportRoot)
         let second = try ProPDFExchangePolicy.storeSnapshot(Data("%PDF-test-two".utf8), name: "Report_Site A", directory: exportRoot)
-        precondition(first.lastPathComponent == "Report_Site A.pdf" && second.lastPathComponent == "Report_Site A_2.pdf")
+        precondition(first.lastPathComponent == "Report_Site A.pdf" && second.lastPathComponent == "Report_Site A (2).pdf")
+        let bytesFromFirst = try Data(contentsOf: first)
+        let bytesFromSecond = try Data(contentsOf: second)
+        precondition(bytesFromFirst == Data("%PDF-test-one".utf8))
+        precondition(bytesFromSecond == Data("%PDF-test-two".utf8))
+        let third = try ProPDFExchangePolicy.storeSnapshot(Data("%PDF-test-three".utf8), name: "Report_Site A", directory: exportRoot)
+        precondition(third.lastPathComponent == "Report_Site A (3).pdf")
         let originalPDF = try Data(contentsOf: first)
         precondition(originalPDF == Data("%PDF-test-one".utf8))
         var reviewDraft = ProDraft(kind: .firestop)
