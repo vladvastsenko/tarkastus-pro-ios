@@ -46,7 +46,11 @@ final class LaunchPersistenceTests: XCTestCase {
         app.terminate()
         app.launch()
         try ready(app)
-        try reveal(app.staticTexts[marker], in: app)
+        let persisted = app.staticTexts[marker]
+        try reveal(persisted, in: app)
+        persisted.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertEqual(field.value as? String, marker)
         XCTAssertEqual(app.state, .runningForeground)
     }
 
