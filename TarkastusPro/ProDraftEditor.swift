@@ -19,6 +19,7 @@ struct ProDraftEditor: View {
     @State private var confirmFinalExport = false
     @State private var confirmReview = false
     @State private var finalURL: URL?
+    @State private var lastPersistedDraft: ProDraft?
 
     var body: some View {
         Form {
@@ -182,8 +183,17 @@ struct ProDraftEditor: View {
             }
         }
         .onChange(of: draft) { value in
-            if value.review != nil && !ProReviewPolicy.current(value) { draft.review = nil }
+            var snapshot = value
+            if snapshot.review != nil && !ProReviewPolicy.current(snapshot) {
+                snapshot.review = nil
+                draft.review = nil
+            }
             finalURL = nil
+            // Save actual edits, not the initial opening of a new report.
+            // Persist an already-entered edit even if the network has just dropped.
+            if snapshot != lastPersistedDraft, store.save(snapshot) {
+                lastPersistedDraft = snapshot
+            }
         }
         .navigationTitle(ProL10n.title(draft.kind))
         .toolbar { Button("Save draft") { if store.save(draft) { dismiss() } }.disabled(!store.available) }
