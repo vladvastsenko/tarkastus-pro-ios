@@ -115,6 +115,8 @@ struct TarkastusProApp: App {
                                     Text(draft.site.isEmpty ? "Untitled site" : draft.site).font(.caption)
                                 }
                             }
+                            .accessibilityIdentifier("saved-report-" + draft.id.uuidString)
+                            .accessibilityLabel(ProL10n.title(draft.kind) + " · " + draft.site)
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) { removingReport = draft; confirmReportRemoval = true } label: {
                                     Label(deleteLabel, systemImage: "trash")

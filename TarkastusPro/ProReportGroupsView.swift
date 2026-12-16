@@ -63,25 +63,42 @@ struct ProGroupedReports<Row: View>: View {
         .accessibilityIdentifier("report-group-mode")
         if grouped {
             ForEach(ProReportGroups.folders(drafts)) { client in
-                DisclosureGroup(client.name ?? ProGroupWords.text(.noClient, language), isExpanded: binding(client.id)) {
+                folderButton(client.name ?? ProGroupWords.text(.noClient, language), scope: client.id,
+                             identifier: "report-group-client-" + (client.name ?? ""), depth: 0)
+                if expanded.contains(client.id) {
                     ForEach(client.objects) { site in
-                        DisclosureGroup(site.name ?? ProGroupWords.text(.noSite, language), isExpanded: binding(site.id)) {
-                            ForEach(site.drafts, content: row)
+                        folderButton(site.name ?? ProGroupWords.text(.noSite, language), scope: site.id,
+                                     identifier: "report-group-site-" + (site.name ?? ""), depth: 1)
+                        if expanded.contains(site.id) {
+                            ForEach(site.drafts) { report in row(report).padding(.leading, 32) }
                         }
-                        .accessibilityIdentifier("report-group-site-" + (site.name ?? ""))
                     }
                 }
-                .accessibilityIdentifier("report-group-client-" + (client.name ?? ""))
             }
         } else {
             ForEach(drafts, content: row)
         }
     }
 
-    private func binding(_ scope: ProReportGroupScope) -> Binding<Bool> {
-        Binding(get: { expanded.contains(scope) }, set: { open in
-            if open { expanded.insert(scope) } else { expanded.remove(scope) }
-        })
+    private func folderButton(_ title: String, scope: ProReportGroupScope, identifier: String, depth: Int) -> some View {
+        let open = expanded.contains(scope)
+        return Button {
+            if open { expanded.remove(scope) } else { expanded.insert(scope) }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: open ? "chevron.down" : "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .accessibilityHidden(true)
+                Text(title)
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, CGFloat(depth * 16))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+        .accessibilityAddTraits(open ? .isSelected : [])
     }
 }
 

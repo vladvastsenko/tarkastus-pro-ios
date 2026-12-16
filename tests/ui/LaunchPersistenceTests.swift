@@ -71,15 +71,32 @@ final class LaunchPersistenceTests: XCTestCase {
         site.tap()
         site.typeText(object)
         app.navigationBars.firstMatch.buttons.firstMatch.tap()
-        let flatReport = app.staticTexts[object]
-        try reveal(flatReport, in: app)
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "saved-report-", object)).firstMatch
+        try reveal(row, in: app)
         app.swipeDown()
         let group = app.buttons["By client and site"]
         try reveal(group, in: app)
         group.tap()
-        try open("report-group-client-" + customer, in: app)
-        try open("report-group-site-" + object, in: app)
-        try reveal(flatReport, in: app)
+        try openFolder("report-group-client-" + customer, in: app)
+        try openFolder("report-group-site-" + object, in: app)
+        try reveal(row, in: app)
+        row.tap()
+        XCTAssertTrue(site.waitForExistence(timeout: 10))
+        XCTAssertEqual(site.value as? String, object)
+        XCTAssertEqual(customerField.value as? String, customer)
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    private func openFolder(_ id: String, in app: XCUIApplication) throws {
+        let button = app.buttons[id]
+        try reveal(button, in: app)
+        // The bottom ad/safe-area inset can overlap a nominally hittable row.
+        // Scroll the actual button into the content area before using it.
+        for _ in 0..<3 {
+            if button.frame.midY < app.frame.maxY - 90 { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(button.exists && button.isHittable)
+        button.tap()
     }
 }
