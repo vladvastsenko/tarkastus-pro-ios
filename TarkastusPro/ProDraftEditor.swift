@@ -184,6 +184,11 @@ struct ProDraftEditor: View {
         }
         .onChange(of: draft) { value in
             var snapshot = value
+            // A removed plan or observation must not retain an orphaned pin.
+            if let pins = snapshot.planPins, pins != snapshot.validPlanPins {
+                snapshot.planPins = snapshot.validPlanPins
+                draft.planPins = snapshot.planPins
+            }
             if snapshot.review != nil && !ProReviewPolicy.current(snapshot) {
                 snapshot.review = nil
                 draft.review = nil
