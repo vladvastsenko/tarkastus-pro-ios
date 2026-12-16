@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class LaunchPersistenceTests: XCTestCase {
     override func setUpWithError() throws {
@@ -53,8 +54,7 @@ final class LaunchPersistenceTests: XCTestCase {
         app.launch()
         try ready(app)
         let persisted = archiveRow(marker, in: app)
-        try reveal(persisted, in: app)
-        persisted.tap()
+        try openArchiveRow(persisted, in: app)
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         XCTAssertEqual(field.value as? String, marker)
         XCTAssertEqual(app.state, .runningForeground)
@@ -87,8 +87,7 @@ final class LaunchPersistenceTests: XCTestCase {
         group.tap()
         try openFolder("report-group-client-" + customer, in: app)
         try openFolder("report-group-site-" + object, in: app)
-        try reveal(row, in: app)
-        row.tap()
+        try openArchiveRow(row, in: app)
         XCTAssertTrue(site.waitForExistence(timeout: 10))
         XCTAssertEqual(site.value as? String, object)
         XCTAssertEqual(customerField.value as? String, customer)
@@ -97,6 +96,24 @@ final class LaunchPersistenceTests: XCTestCase {
 
     private func archiveRow(_ site: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "saved-report-", site)).firstMatch
+    }
+
+    private func openArchiveRow(_ row: XCUIElement, in app: XCUIApplication) throws {
+        try reveal(row, in: app)
+        // The last row may be present in accessibility even with its center
+        // below the content viewport; do not tap through the home/ads inset.
+        let safeFrame = app.frame.inset(by: UIEdgeInsets(top: 100, left: 0, bottom: 60, right: 0))
+        for _ in 0..<4 {
+            let frame = row.frame
+            let visible = frame.intersection(safeFrame)
+            if row.exists && row.isHittable && visible.height >= 25 {
+                let position = CGVector(dx: 0.5, dy: (visible.midY - frame.minY) / frame.height)
+                row.coordinate(withNormalizedOffset: position).tap()
+                return
+            }
+            app.swipeUp()
+        }
+        XCTFail("Could not scroll the persisted report into the visible archive: \(row.debugDescription)")
     }
 
     private func openFolder(_ id: String, in app: XCUIApplication) throws {
