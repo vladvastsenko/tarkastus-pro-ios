@@ -162,11 +162,45 @@ enum ProReportGroups {
         while let id = todo.popLast() {
             if required.contains(id) { continue }
             guard let source = index[id] else { throw CocoaError(.fileReadNoSuchFile) }
+            // Legacy collections may contain sources elsewhere. Never silently
+            // include another client or site in a file labelled for this scope.
+            guard scope.includes(source) else { throw crossGroupError() }
             required.insert(id)
             todo.append(contentsOf: dependencies(source))
         }
-        // Keep source versions and original order intact, even across a different group.
+        // Keep source versions and original order intact.
         return ProArchive(drafts: archive.drafts.filter { required.contains($0.id) })
+    }
+
+    private static func crossGroupError() -> NSError {
+        let messages: [String: String] = [
+            "en": "This combined report references another group. Choose All to include its sources safely.",
+            "fi": "Koontiraportti viittaa toiseen ryhmään. Valitse Kaikki, jotta lähteet sisältyvät kopioon.",
+            "ru": "Итоговый отчёт ссылается на другую группу. Выберите «Все», чтобы сохранить и исходные отчёты.",
+            "et": "Koondaruanne viitab teisele rühmale. Lähtearuannete lisamiseks vali Kõik.",
+            "sv": "Sammanställningen hänvisar till en annan grupp. Välj Alla för att ta med källorna.",
+            "nb": "Samlerapporten viser til en annen gruppe. Velg Alle for å inkludere kildene.",
+            "da": "Samlerapporten henviser til en anden gruppe. Vælg Alle for at medtage kilderne.",
+            "it": "Il rapporto finale fa riferimento a un altro gruppo. Scegli Tutti per includere le fonti.",
+            "fr": "Le rapport final référence un autre groupe. Choisissez Tous pour inclure les rapports sources.",
+            "es": "El informe final hace referencia a otro grupo. Elige Todos para incluir los informes de origen.",
+            "de": "Der Sammelbericht verweist auf eine andere Gruppe. Wähle Alle, um die Quellen einzuschließen.",
+            "pl": "Raport zbiorczy odwołuje się do innej grupy. Wybierz Wszystkie, aby uwzględnić źródła.",
+            "lt": "Suvestinė nurodo kitą grupę. Pasirinkite Visi, kad įtrauktumėte šaltinius.",
+            "lv": "Apvienotais ziņojums atsaucas uz citu grupu. Lai iekļautu avotus, izvēlieties Visi.",
+            "nl": "Het samengevoegde rapport verwijst naar een andere groep. Kies Alle om de bronnen op te nemen.",
+            "pt": "O relatório final refere-se a outro grupo. Escolha Todos para incluir os relatórios de origem.",
+            "cs": "Závěrečný protokol odkazuje na jinou skupinu. Pro zahrnutí zdrojů vyberte Vše.",
+            "sk": "Záverečný protokol odkazuje na inú skupinu. Ak chcete zahrnúť zdroje, vyberte Všetky.",
+            "hu": "Az összesített jelentés másik csoportra hivatkozik. A források felvételéhez válaszd az Összes lehetőséget.",
+            "ro": "Raportul final face trimitere la alt grup. Alege Toate pentru a include sursele.",
+            "bg": "Обобщеният отчет сочи към друга група. Изберете Всички, за да включите източниците.",
+            "hr": "Završno izvješće upućuje na drugu grupu. Odaberite Sve za uključivanje izvora.",
+            "sl": "Zbirno poročilo se sklicuje na drugo skupino. Za vključitev virov izberite Vse.",
+            "el": "Η συγκεντρωτική αναφορά παραπέμπει σε άλλη ομάδα. Επιλέξτε Όλες για να συμπεριλάβετε τις πηγές.",
+            "uk": "Підсумковий звіт посилається на іншу групу. Виберіть «Усі», щоб включити вихідні звіти."
+        ]
+        return NSError(domain: "ProReportGroups", code: 1, userInfo: [NSLocalizedDescriptionKey: messages[ProL10n.current] ?? messages["en"]!])
     }
 
     static func newSourceMatches(_ source: ProDraft, target: ProDraft) -> Bool {

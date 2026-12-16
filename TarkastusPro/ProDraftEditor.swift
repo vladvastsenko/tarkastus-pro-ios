@@ -102,6 +102,12 @@ struct ProDraftEditor: View {
                     }
                     Button("Confirm source versions") {
                         do {
+                            guard collectionCandidates.filter({ draft.sourceReportIDs.contains($0.id) }).allSatisfy({
+                                ProReportGroups.newSourceMatches($0, target: draft)
+                            }) else {
+                                previewError = "Each new source selection must match the client and site."
+                                return
+                            }
                             draft.collectionSources = try ProCollection.select(draft, sources: store.archive.drafts)
                             draft.review = nil
                         } catch { previewError = error.localizedDescription }
