@@ -10,6 +10,25 @@ struct ProDraftTests {
         fire.addFireEntry()
         precondition(fire.fireEntries.map(\.number) == [2, 3])
         precondition(fire.fireEntries.allSatisfy { $0.values["result"] == "pending" })
+        var deletionFixture = fire
+        let removedEntryID = deletionFixture.fireEntries[0].id
+        deletionFixture.removeFireEntry(removedEntryID)
+        deletionFixture.addFireEntry()
+        precondition(deletionFixture.fireEntries.map(\.number) == [3, 4])
+        precondition(!deletionFixture.fireEntries.contains { $0.id == removedEntryID })
+        var measurementDeletion = ProDraft(kind: .moisture)
+        measurementDeletion.addMoisturePoint()
+        measurementDeletion.addMoisturePoint()
+        let removedPointID = measurementDeletion.moisturePoints[0].id
+        measurementDeletion.removeMoisturePoint(removedPointID)
+        measurementDeletion.addMoisturePoint()
+        precondition(measurementDeletion.moisturePoints.map(\.number) == [2, 3])
+        measurementDeletion.moisturePoints[0].addReading()
+        let removedReadingID = measurementDeletion.moisturePoints[0].readings[0].id
+        measurementDeletion.moisturePoints[0].removeReading(removedReadingID)
+        measurementDeletion.moisturePoints[0].addReading()
+        precondition(measurementDeletion.moisturePoints[0].readings.map(\.number) == [2, 3])
+
         var moisture = ProDraft(kind: .moisture)
         moisture.addMoisturePoint()
         moisture.moisturePoints[0].addReading()
