@@ -6,6 +6,12 @@ import PDFKit
 // Review-only output. Official report rendering, independent PDF locale,
 // technical approval and shared Drive publication are separate milestones.
 enum ProDraftPDF {
+    // Match the verified Cloud PDF font for Latin, Cyrillic and Greek text.
+    // Use identical fonts for layout measurement and drawing.
+    private static func pdfFont(_ size: CGFloat, bold: Bool = false) -> UIFont {
+        UIFont(name: bold ? "Arial-BoldMT" : "ArialMT", size: size)
+            ?? (bold ? UIFont.boldSystemFont(ofSize: size) : UIFont.systemFont(ofSize: size))
+    }
     private struct EvidenceGroup {
         let title: String
         let files: [ProAttachment]
@@ -26,7 +32,7 @@ enum ProDraftPDF {
         let page = CGRect(x: 0, y: 0, width: options.isA3 ? 842 : 595, height: options.isA3 ? 1191 : 842)
         let baseContent = CGRect(x: 36, y: 100, width: page.width - 72, height: page.height - 172)
         let columnWidth = (baseContent.width - 16) / 2
-        let bandFont = UIFont.systemFont(ofSize: 10)
+        let bandFont = pdfFont(10)
         struct BandItem {
             let placement: ProPDFPlacement
             let text: String
@@ -85,8 +91,8 @@ enum ProDraftPDF {
         }
         var groups: [EvidenceGroup] = []
         let text = NSMutableAttributedString(string: "")
-        let body = UIFont.systemFont(ofSize: 11)
-        let heading = UIFont.boldSystemFont(ofSize: 14)
+        let body = pdfFont(11)
+        let heading = pdfFont(14, bold: true)
         func add(_ value: String, bold: Bool = false) {
             guard ProPDFContent.filled(value) else { return }
             text.append(NSAttributedString(string: value + "\n", attributes: [
@@ -228,11 +234,11 @@ enum ProDraftPDF {
                 UIColor.white.setFill(); UIRectFill(page)
                 UIColor.black.setFill()
                 number += 1
-                let style: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 12), .foregroundColor: UIColor.darkGray]
+                let style: [NSAttributedString.Key: Any] = [.font: pdfFont(12, bold: true), .foregroundColor: UIColor.darkGray]
                 let pageLabel = finalizedRecord ? reportTitle(draft.kind) : ProDraftMark.text(language)
                 (pageLabel as NSString).draw(in: CGRect(x: 36, y: 25, width: page.width - 155, height: 36), withAttributes: style)
                 if finalizedRecord && draft.kind != .freeform {
-                    (words(7) as NSString).draw(in: CGRect(x: 36, y: 83, width: page.width - 72, height: 15), withAttributes: [.font: UIFont.systemFont(ofSize: 9), .foregroundColor: UIColor.darkGray])
+                    (words(7) as NSString).draw(in: CGRect(x: 36, y: 83, width: page.width - 72, height: 15), withAttributes: [.font: pdfFont(9), .foregroundColor: UIColor.darkGray])
                 }
                 if options.showHeader && options.placements?["header"] == nil { (profile.header as NSString).draw(in: CGRect(x: 36, y: 51, width: page.width - 160, height: 32), withAttributes: [.font: body, .foregroundColor: UIColor.black]) }
                 if options.showLogo && options.placements?["logo"] == nil, let logo = profile.logo {
@@ -310,7 +316,7 @@ enum ProDraftPDF {
                         let factor = min(area.width / image.size.width, area.height / image.size.height)
                         let size = CGSize(width: image.size.width * factor, height: image.size.height * factor)
                         image.draw(in: CGRect(x: area.midX - size.width / 2, y: area.midY - size.height / 2, width: size.width, height: size.height))
-                        (photo.1 as NSString).draw(in: CGRect(x: x, y: area.maxY + 2, width: width, height: 44), withAttributes: [.font: UIFont.systemFont(ofSize: 9), .foregroundColor: UIColor.black])
+                        (photo.1 as NSString).draw(in: CGRect(x: x, y: area.maxY + 2, width: width, height: 44), withAttributes: [.font: pdfFont(9), .foregroundColor: UIColor.black])
                     }
                     photos.removeAll()
                 }
