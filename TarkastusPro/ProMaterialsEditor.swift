@@ -47,7 +47,10 @@ struct ProMaterialEditor: View {
             }))
             Menu("Choose manufacturer") {
                 ForEach(allowedManufacturers, id: \.self) { name in
-                    Button(name) { material.manufacturer = name; material.product = ""; material.batch = "" }
+                    Button(name) {
+                        guard premium.hasPremium, allowedManufacturers.contains(name) else { return }
+                        material.manufacturer = name; material.product = ""; material.batch = ""
+                    }
                 }
             }.disabled(!premium.hasPremium || allowedManufacturers.isEmpty)
             TextField("Product", text: Binding(get: { material.product }, set: { name in
@@ -55,7 +58,11 @@ struct ProMaterialEditor: View {
             }))
             Menu("Choose product") {
                 ForEach(ProCatalog.products(for: material.category, manufacturer: material.manufacturer), id: \.self) { name in
-                    Button(name) { material.product = name; material.batch = "" }
+                    Button(name) {
+                        guard premium.hasPremium, familyAllowed,
+                              ProCatalog.products(for: material.category, manufacturer: material.manufacturer).contains(name) else { return }
+                        material.product = name; material.batch = ""
+                    }
                 }
             }.disabled(!premium.hasPremium || !familyAllowed || ProCatalog.products(for: material.category, manufacturer: material.manufacturer).isEmpty)
             if !premium.hasPremium { Label("Premium", systemImage: "crown") }
