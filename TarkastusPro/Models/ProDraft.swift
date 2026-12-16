@@ -31,6 +31,10 @@ struct ProMeasurementPoint: Codable, Identifiable, Equatable {
     var evidenceFiles: [ProAttachment]? = nil
     private(set) var nextReadingNumber = 1
 
+    mutating func removeReading(_ id: UUID) {
+        readings.removeAll { $0.id == id }
+    }
+
     mutating func addReading() {
         readings.append(ProEvidenceEntry(number: nextReadingNumber, values: ["method": "surface", "unit": "index"]))
         nextReadingNumber += 1
@@ -59,6 +63,20 @@ struct ProDraft: Codable, Identifiable, Equatable {
     var planPins: [ProPlanPin]? = nil
     var evidenceFiles: [ProAttachment]? = nil
     private(set) var nextNumber = 1
+
+    mutating func removeFireEntry(_ id: UUID) {
+        guard fireEntries.contains(where: { $0.id == id }) else { return }
+        fireEntries.removeAll { $0.id == id }
+        removePlanPin(target: id)
+        review = nil
+    }
+
+    mutating func removeMoisturePoint(_ id: UUID) {
+        guard moisturePoints.contains(where: { $0.id == id }) else { return }
+        moisturePoints.removeAll { $0.id == id }
+        removePlanPin(target: id)
+        review = nil
+    }
 
     mutating func addFireEntry() {
         guard kind == .firestop else { return }
