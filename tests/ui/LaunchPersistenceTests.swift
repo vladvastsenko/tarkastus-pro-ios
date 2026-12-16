@@ -49,4 +49,33 @@ final class LaunchPersistenceTests: XCTestCase {
         try reveal(app.staticTexts[marker], in: app)
         XCTAssertEqual(app.state, .runningForeground)
     }
+
+    func testSavedReportsCanBeOpenedThroughClientAndSiteFolders() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-appLanguage", "en"]
+        app.launch()
+        try ready(app)
+        let marker = String(UUID().uuidString.prefix(8))
+        let customer = "Group-" + marker
+        let object = "Site-" + marker
+        try open("new-report-waterproofing", in: app)
+        let customerField = app.textFields["report-client-field"]
+        XCTAssertTrue(customerField.waitForExistence(timeout: 10))
+        customerField.tap()
+        customerField.typeText(customer)
+        let site = app.textFields["report-site-field"]
+        site.tap()
+        site.typeText(object)
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        let flatReport = app.staticTexts[object]
+        try reveal(flatReport, in: app)
+        app.swipeDown()
+        let group = app.buttons["By client and site"]
+        try reveal(group, in: app)
+        group.tap()
+        try open("report-group-client-" + customer, in: app)
+        try open("report-group-site-" + object, in: app)
+        try reveal(flatReport, in: app)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
 }

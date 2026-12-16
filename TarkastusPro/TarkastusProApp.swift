@@ -68,12 +68,16 @@ struct TarkastusProApp: App {
     @Environment(\.scenePhase) private var phase
     @AppStorage("appLanguage") private var language = "en"
     @State private var archiveQuery = ""
+    @State private var archiveGrouped = false
     @State private var removingReport: ProDraft?
     @State private var confirmReportRemoval = false
     private var deleteLabel: String {
         let codes = ["fi","en","sv","nb","da","et","lv","lt","ru","de","fr","es","it","pl","nl","pt","cs","sk","hu","ro","bg","hr","sl","el","uk"]
         let labels = ["Poista","Delete","Ta bort","Slett","Slet","Kustuta","Dzēst","Pašalinti","Удалить","Löschen","Supprimer","Eliminar","Elimina","Usuń","Verwijderen","Eliminar","Odstranit","Odstrániť","Törlés","Șterge","Изтрий","Izbriši","Izbriši","Διαγραφή","Видалити"]
         return labels[codes.firstIndex(of: language) ?? 1]
+    }
+    private var matchedDrafts: [ProDraft] {
+        store.archive.drafts.filter { ProReportSearch.matches(archiveQuery, draft: $0, title: ProL10n.title($0.kind, language: language)) }
     }
     var body: some Scene {
         WindowGroup {
@@ -102,7 +106,7 @@ struct TarkastusProApp: App {
                         NavigationLink("Google Drive") { ProDriveView() }
                     }
                     Section("Saved drafts") {
-                        ForEach(store.archive.drafts.filter { ProReportSearch.matches(archiveQuery, draft: $0, title: ProL10n.title($0.kind, language: language)) }) { draft in
+                        ProGroupedReports(drafts: matchedDrafts, language: language, grouped: $archiveGrouped) { draft in
                             NavigationLink {
                                 ProDraftEditor(draft: draft)
                             } label: {

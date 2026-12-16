@@ -8,6 +8,7 @@ struct ProPrivateBackup: Codable {
     let archive: ProArchive
     let preferences: ProPreferences
     let attachments: [Blob]
+    let group: ProBackupGroup?
     struct Blob: Codable {
         let item: ProAttachment
         let data: Data
@@ -36,16 +37,20 @@ struct ProPrivateBackup: Codable {
         }
         return unique.values.sorted { $0.id.uuidString < $1.id.uuidString }
     }
-    static func create(archive: ProArchive, preferences: ProPreferences, root: URL = ProAttachmentStore.directory) throws -> Data {
+    static func create(archive: ProArchive, preferences: ProPreferences, root: URL = ProAttachmentStore.directory, scope: ProReportGroupScope = .all) throws -> Data {
+        let snapshot = try ProReportGroups.snapshot(archive, scope: scope)
+        // A group import never transfers or replaces global settings. Report profiles,
+        // marks, evidence, and reviewed source versions remain part of the drafts.
+        let savedPreferences = scope.isScoped ? ProPreferences() : preferences
         var total = 0
-        let items = try references(archive: archive, preferences: preferences)
+        let items = try references(archive: snapshot, preferences: savedPreferences)
         let blobs = try items.map { item -> Blob in
             guard item.byteCount > 0, item.byteCount <= ProAttachmentStore.maxBytes, total <= maxBytes - item.byteCount else { throw CocoaError(.fileWriteOutOfSpace) }
             total += item.byteCount
             let data = try ProAttachmentStore.read(item, directory: root)
             return Blob(item: item, data: data, sha256: ProDigest.hash(data))
         }
-        let data = try JSONEncoder().encode(Self(version: 1, archive: archive, preferences: preferences, attachments: blobs))
+        let data = try JSONEncoder().encode(Self(version: scope.isScoped ? 2 : 1, archive: snapshot, preferences: savedPreferences, attachments: blobs, group: scope.marker))
         guard data.count <= maxBytes else { throw CocoaError(.fileWriteOutOfSpace) }
         _ = try read(data)
         return data
@@ -53,8 +58,13 @@ struct ProPrivateBackup: Codable {
     static func read(_ data: Data) throws -> Self {
         guard data.count <= maxBytes else { throw CocoaError(.fileReadTooLarge) }
         let backup = try JSONDecoder().decode(Self.self, from: data)
-        guard backup.version == 1, backup.archive.version == ProArchive.currentVersion,
+        guard (backup.version == 1 && backup.group == nil) || (backup.version == 2 && backup.group?.valid == true),
+              backup.archive.version == ProArchive.currentVersion,
               Set(backup.archive.drafts.map(\.id)).count == backup.archive.drafts.count else { throw CocoaError(.fileReadCorruptFile) }
+        if let group = backup.group {
+            let closed = try ProReportGroups.snapshot(backup.archive, scope: group.scope)
+            guard closed.drafts == backup.archive.drafts, backup.preferences == ProPreferences() else { throw CocoaError(.fileReadCorruptFile) }
+        }
         let refs = try references(archive: backup.archive, preferences: backup.preferences)
         guard Set(backup.attachments.map { $0.item.id }).count == backup.attachments.count,
               refs.count == backup.attachments.count else { throw CocoaError(.fileReadCorruptFile) }

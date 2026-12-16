@@ -20,11 +20,16 @@ struct ProDraftEditor: View {
     @State private var confirmReview = false
     @State private var finalURL: URL?
     @State private var lastPersistedDraft: ProDraft?
+    @State private var sourcesGrouped = false
+
+    private var collectionCandidates: [ProDraft] {
+        store.archive.drafts.filter { $0.id != draft.id && $0.kind != .finalReport }
+    }
 
     var body: some View {
         Form {
             Section("Project") {
-                TextField("Customer", text: $draft.customer)
+                TextField("Customer", text: $draft.customer).accessibilityIdentifier("report-client-field")
                 TextField("Site", text: $draft.site).accessibilityIdentifier("report-site-field")
                 TextField("Inspector", text: $draft.inspector)
                 TextField("Notes", text: $draft.notes, axis: .vertical)
@@ -81,16 +86,19 @@ struct ProDraftEditor: View {
             case .finalReport:
                 Section("Source drafts") {
                     Text("Select reviewed documents for this exact site. Confirm source versions before reviewing the collection.").font(.footnote)
-                    ForEach(store.archive.drafts.filter { $0.id != draft.id && $0.kind != .finalReport }) { source in
-                        Toggle(ProL10n.title(source.kind) + " · " + source.site, isOn: Binding(
+                    ProGroupedReports(drafts: collectionCandidates, language: language, grouped: $sourcesGrouped) { source in
+                        Toggle(ProL10n.title(source.kind) + " · " + (ProReportGroups.label(source.customer) ?? ProGroupWords.text(.noClient, language)) + " / " + source.site, isOn: Binding(
                             get: { draft.sourceReportIDs.contains(source.id) },
                             set: { selected in
+                                guard !selected || ProReportGroups.newSourceMatches(source, target: draft) else { return }
                                 draft.sourceReportIDs.removeAll { $0 == source.id }
                                 draft.collectionSources = nil
                                 draft.review = nil
                                 if selected { draft.sourceReportIDs.append(source.id) }
                             }
                         ))
+                        .disabled(!draft.sourceReportIDs.contains(source.id) && !ProReportGroups.newSourceMatches(source, target: draft))
+                        .accessibilityIdentifier("source-report-" + source.id.uuidString)
                     }
                     Button("Confirm source versions") {
                         do {
