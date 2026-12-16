@@ -5,6 +5,12 @@ final class LaunchPersistenceTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    private func assertText(_ field: XCUIElement, is expected: String, file: StaticString = #filePath, line: UInt = #line) {
+        let condition = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [condition], timeout: 8), .completed, "Expected the full typed value, got \(field.value ?? "")", file: file, line: line)
+        XCTAssertEqual(field.value as? String, expected, file: file, line: line)
+    }
+
     private func ready(_ app: XCUIApplication) throws {
         let start = app.buttons["onboarding-continue"]
         if start.waitForExistence(timeout: 5) { start.tap() }
@@ -40,7 +46,7 @@ final class LaunchPersistenceTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText(marker)
-        XCTAssertEqual(field.value as? String, marker)
+        assertText(field, is: marker)
         app.navigationBars.firstMatch.buttons.firstMatch.tap()
         try reveal(app.staticTexts[marker], in: app)
         app.terminate()
