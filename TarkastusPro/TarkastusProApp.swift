@@ -88,7 +88,7 @@ struct TarkastusProApp: App {
                     }
                     Section("New report") {
                         ForEach(ProReportKind.allCases) { kind in
-                            NavigationLink(ProL10n.title(kind)) { ProDraftEditor(draft: store.newDraft(kind)) }
+                            NavigationLink(ProL10n.title(kind)) { ProDraftEditor(draft: store.newDraft(kind)).environmentObject(store) }
                                 .accessibilityIdentifier("new-report-" + kind.rawValue)
                         }
                     }.disabled(!store.available)
@@ -99,12 +99,12 @@ struct TarkastusProApp: App {
                     }
                     Section("Documents and cloud") {
                         NavigationLink("Shared PDFs") { ProSharedPDFView() }
-                        NavigationLink("Google Drive") { ProDriveView() }
+                        NavigationLink("Google Drive") { ProDriveView().environmentObject(store) }
                     }
                     Section("Saved drafts") {
                         ForEach(store.archive.drafts.filter { ProReportSearch.matches(archiveQuery, draft: $0, title: ProL10n.title($0.kind, language: language)) }) { draft in
                             NavigationLink {
-                                ProDraftEditor(draft: draft)
+                                ProDraftEditor(draft: draft).environmentObject(store)
                             } label: {
                                 VStack(alignment: .leading) {
                                     Text(ProL10n.title(draft.kind))
@@ -139,11 +139,10 @@ struct TarkastusProApp: App {
                 .toolbar {
                     ToolbarItem(placement: .principal) { Image("ProHeaderIcon").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityLabel("Tarkastus Pro") }
                     ToolbarItem(placement: .navigationBarTrailing) {
-                        NavigationLink { ProSettingsView(preferences: store.preferences) } label: { Image(systemName: "gearshape") }.disabled(!store.preferencesAvailable)
+                        NavigationLink { ProSettingsView(preferences: store.preferences).environmentObject(store) } label: { Image(systemName: "gearshape") }.disabled(!store.preferencesAvailable)
                     }
                 }
                 .tint(.orange)
-                .environmentObject(store)
                 .alert("Archive error", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
                     Button("OK") { store.error = nil }
                 } message: { Text(store.error ?? "") }
@@ -151,6 +150,8 @@ struct TarkastusProApp: App {
             }
             }
             }
+            // Put dependencies above all navigation and modal roots, not just the list.
+            .environmentObject(store)
             .environmentObject(premium)
             .environmentObject(network)
             .environmentObject(ads)
