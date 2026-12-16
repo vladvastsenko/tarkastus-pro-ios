@@ -6,7 +6,7 @@ final class PDFStabilityTests: XCTestCase {
     @MainActor func testActualDraftPaginationAndEmptyFields() throws {
         var draft=ProDraft(kind:.freeform)
         draft.pdfLanguage="ru"
-        draft.site="OBJECTZEBRA"
+        draft.site="OBJECTZEBRA Кирпич Проверка Ελληνικά Šķūnis"
         draft.customer="  "
         draft.inspector=""
         draft.notes=""
@@ -31,6 +31,9 @@ final class PDFStabilityTests: XCTestCase {
         XCTAssertGreaterThan(text.trimmingCharacters(in:.whitespacesAndNewlines).count,100)
         XCTAssertGreaterThan(pdf.pageCount,1)
         let compact = String(text.filter { !$0.isWhitespace })
+        for word in ["Кирпич", "Проверка", "Ελληνικά", "Šķūnis"] {
+            XCTAssertTrue(compact.precomposedStringWithCanonicalMapping.contains(word), "Multilingual PDF text lost: " + word)
+        }
         XCTAssertTrue(compact.contains("OBJECTZEBRA"), "Object is absent")
         XCTAssertTrue(compact.contains("ENDZEBRA"), "Last observation is absent")
         XCTAssertTrue(compact.contains("TITLEZEBRA"), "Title is absent")
