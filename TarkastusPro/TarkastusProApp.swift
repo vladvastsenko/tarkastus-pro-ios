@@ -89,6 +89,7 @@ struct TarkastusProApp: App {
                     Section("New report") {
                         ForEach(ProReportKind.allCases) { kind in
                             NavigationLink(ProL10n.title(kind)) { ProDraftEditor(draft: store.newDraft(kind)) }
+                                .accessibilityIdentifier("new-report-" + kind.rawValue)
                         }
                     }.disabled(!store.available)
                     Section {
