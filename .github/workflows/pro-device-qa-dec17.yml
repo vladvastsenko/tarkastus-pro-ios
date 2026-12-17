@@ -11,11 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
       - name: Verify that only this workflow differs from tested Pro
         run: |
-          test "$(git rev-parse HEAD^)" = "669a5bab22225acaecea4adb80199e4ab904a59c"
-          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/pro-device-qa-dec17.yml"
+          git merge-base --is-ancestor 669a5bab22225acaecea4adb80199e4ab904a59c HEAD
+          test "$(git diff --name-only 669a5bab22225acaecea4adb80199e4ab904a59c HEAD)" = ".github/workflows/pro-device-qa-dec17.yml"
       - run: python3 scripts/import_common_localization.py
       - run: python3 scripts/check_technical_languages.py
       - run: brew install xcodegen
@@ -47,7 +47,7 @@ jobs:
           ditto "$app" package/Payload/TarkastusPro.app
           (cd package && zip -qry ../dist/TarkastusPro-unsigned.ipa Payload)
           unzip -tq dist/TarkastusPro-unsigned.ipa
-          lipo -verify_arch arm64 "$app/TarkastusPro"
+          test "$(lipo -archs "$app/TarkastusPro")" = arm64
           test ! -e "$app/_CodeSignature"
           test ! -e "$app/embedded.mobileprovision"
           shasum -a 256 dist/TarkastusPro-unsigned.ipa
