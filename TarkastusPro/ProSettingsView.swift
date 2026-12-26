@@ -45,6 +45,15 @@ struct ProSettingsView: View {
             }
             Section {
                 Text("Settings are copied into new reports. Changing your profile does not modify existing reports.").font(.footnote)
+                if let website = URL(string: "https://vladi.fi/") {
+                    Link(destination: website) {
+                        Text(verbatim: "VLADI Mobile Tools & Vision · vladi.fi")
+                            .font(.footnote)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("vladi-developer-website")
+                }
             }
         }
         .navigationTitle("Settings")
