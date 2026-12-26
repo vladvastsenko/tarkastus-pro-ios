@@ -36,6 +36,19 @@ final class LaunchPersistenceTests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    func testDeveloperWebsiteVisibleInSettings() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-appLanguage", "en"]
+        app.launch()
+        try ready(app)
+        try open("pro-settings", in: app)
+        let website = app.descendants(matching: .any)["vladi-developer-website"].firstMatch
+        try reveal(website, in: app)
+        XCTAssertEqual(website.label, "VLADI Mobile Tools & Vision · vladi.fi")
+        XCTAssertTrue(website.isHittable)
+        // Do not open an external browser from a simulator regression test.
+    }
+
     func testLaunchAndRestoreSavedRecord() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-appLanguage", "en"]
