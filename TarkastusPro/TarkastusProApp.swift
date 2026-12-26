@@ -148,6 +148,7 @@ struct TarkastusProApp: App {
                     ToolbarItem(placement: .navigationBarLeading) { Image("ProHeaderIcon").resizable().scaledToFit().frame(width: 32, height: 32).accessibilityLabel("Tarkastus Pro") }
                     ToolbarItem(placement: .navigationBarTrailing) {
                         NavigationLink { ProSettingsView(preferences: store.preferences).environmentObject(store) } label: { Image(systemName: "gearshape") }.disabled(!store.preferencesAvailable)
+                            .accessibilityIdentifier("pro-settings")
                     }
                 }
                 .tint(ProBrand.accent)
