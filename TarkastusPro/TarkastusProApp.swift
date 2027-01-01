@@ -137,7 +137,7 @@ struct TarkastusProApp: App {
                 .background(Color(red: 1, green: 0.96, blue: 0.91))
                 .navigationTitle("Pro")
                 .toolbar {
-                    ToolbarItem(placement: .principal) { Image("ProHeaderIcon").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityLabel("Tarkastus Pro") }
+                    ToolbarItem(placement: .principal) { Image("ProHeaderIcon").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityLabel("Tout Pro") }
                     ToolbarItem(placement: .navigationBarTrailing) {
                         NavigationLink { ProSettingsView(preferences: store.preferences) } label: { Image(systemName: "gearshape") }.disabled(!store.preferencesAvailable)
                     }

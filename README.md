@@ -1,6 +1,6 @@
-# Tarkastus Pro for iOS
+# Tout Pro for iOS
 
-Native SwiftUI application for iPhone and iPad (iOS 16+), independent from Tarkastus Cloud and Android. Migration in progress; not a release.
+Native SwiftUI application for iPhone and iPad (iOS 16+), independent from Tout Cloud and Android. Migration in progress; not a release.
 
 ## Source baselines
 

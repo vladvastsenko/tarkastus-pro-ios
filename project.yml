@@ -30,7 +30,7 @@ targets:
         GADApplicationIdentifier: ca-app-pub-3940256099942544~1458002511
         NSFaceIDUsageDescription: Unlock your inspection reports.
         NSCameraUsageDescription: Take photographs for inspection reports.
-        CFBundleDisplayName: Tarkastus Pro
+        CFBundleDisplayName: Tout Pro
         UILaunchScreen: {}
     settings:
       base:
@@ -39,7 +39,7 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         PRO_GOOGLE_CLIENT_ID: not-configured
         PRO_GOOGLE_REVERSED_CLIENT_ID: fi.vladi.tarkastuspro.oauth-not-configured
-        INFOPLIST_KEY_CFBundleDisplayName: Tarkastus Pro
+        INFOPLIST_KEY_CFBundleDisplayName: Tout Pro
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSCameraUsageDescription: Take photographs for inspection reports.
         TARGETED_DEVICE_FAMILY: "1,2"
